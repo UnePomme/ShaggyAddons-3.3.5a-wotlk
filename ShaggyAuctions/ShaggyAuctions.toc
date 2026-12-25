@@ -1,0 +1,13 @@
+## Interface: 30300
+## Title: ShaggyAuctions|cFF00FF00 v1.44|r
+## Notes: Auction house: full scan, search and deals, sell with suggested prices, cancel undercut. /sah
+## Author: Shaggy
+## Version: 1.44
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyAuctionsDB
+
+skin\ShaggySkin.lua
+ShaggyPrices.lua
+NoDisenchant.lua
+ShaggyAuctions.lua
+Import.lua

@@ -1,0 +1,13 @@
+## Interface: 30300
+## Title: ShaggyBags|cFF00FF00 v1.66|r
+## Notes: All bags in one window, the bank in another, search, sort, other characters, junk. /sbags
+## Author: Shaggy
+## Version: 1.66
+## SavedVariables: ShaggyBagsDB
+
+skin\ShaggySkin.lua
+Core.lua
+Window.lua
+Sort.lua
+Hooks.lua
+Options.lua

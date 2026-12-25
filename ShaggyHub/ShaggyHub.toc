@@ -1,0 +1,15 @@
+## Interface: 30300
+## Title: ShaggyHub|cFF00FF00 v1.29|r
+## Notes: One window for all your addons (switch them on and off, open them), one minimap button for all of them, an error log, and moving any window. /shaggyhub
+## Author: Shaggy
+## Version: 1.29
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyHubDB
+
+Errors.lua
+skin\ShaggySkin.lua
+ShaggyHub.lua
+Minimap.lua
+Windows.lua
+Screen.lua
+Perf.lua

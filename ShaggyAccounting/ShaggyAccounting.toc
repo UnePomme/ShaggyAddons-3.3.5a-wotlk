@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: ShaggyAccounting|cFF00FF00 v1.40|r
+## Notes: Sales, purchases, where your gold comes from and goes, gold over time, CSV export. /sacc
+## Author: Shaggy
+## Version: 1.40
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyAccountingDB
+
+skin\ShaggySkin.lua
+ShaggyPrices.lua
+ShaggyAccounting.lua
+Import.lua

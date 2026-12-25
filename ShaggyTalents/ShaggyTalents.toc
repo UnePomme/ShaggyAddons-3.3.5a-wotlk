@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: ShaggyTalents|cFF00FF00 v1.16|r
+## Notes: All three talent trees in one window, with saved builds you can plan ahead, share as a link and spend with one click. /stalents
+## Author: Shaggy
+## Version: 1.16
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyTalentsDB
+## SavedVariablesPerCharacter: ShaggyTalentsCharDB
+
+skin\ShaggySkin.lua
+Core.lua
+Window.lua

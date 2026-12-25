@@ -1,0 +1,446 @@
+--[[
+	ShaggyTooltips: what a creature's tooltip tells (new code by Shaggy). It does what MobInfo2 does, but nothing has to be killed
+	first: the list (Creatures.lua, made by build-creatures.py) is the server's own.
+	  Max health, max mana
+	  Killed        how often you or your group have killed it (this character)
+	  Kills to level  how many of it make a level, and what each gives (not at the highest level)
+	  Damage, DPS   what it hits for, before your armor, how often, and what that makes a second
+	  Low health    what it does when it is nearly dead: runs away, calls for help, or the spells it casts then
+	  Gold per kill its coins, on average
+	  Skinning      the skill it asks, green when you have it (herbs, ore and engineers' scrap the same)
+	  Pockets       what a rogue finds
+	  Reputation    what killing it gives or takes
+	  Immune        to which stuns, slows, fears and so on it is immune, and to which kinds of magic
+	  Drops         only while Shift is held: all of it, with the chance and what things are worth
+	The tooltip of a creature or a player in the world is at the mouse (a setting).
+	In a dungeon or raid it goes by the difficulty you are in.
+]]
+local ST = ShaggyTooltips
+local C = ShaggyCreatures
+if not ST or not C or ST.Mob then return end
+local floor, max, min = math.floor, math.max, math.min
+local GREY = "|cff999999"
+local function On(key) return ST.Settings()[key] end
+
+-- ------------------------------------------------------------------------------------------------
+-- the list, taken apart when it is asked for
+-- ------------------------------------------------------------------------------------------------
+local function Row(blocks, n)
+	local b = blocks[floor(n / 1000)]
+	if not b then return nil end
+	local key = n .. "="
+	local from
+	if b:sub(1, #key) == key then from = #key + 1
+	else
+		local _, e = b:find("\n" .. key, 1, true)
+		if not e then return nil end
+		from = e + 1
+	end
+	return b:sub(from, (b:find("\n", from, true) or #b + 1) - 1)
+end
+
+local things = {}
+-- a thing: its quality, what a merchant pays, its name
+local function Thing(id)
+	local t = things[id]
+	if not t then
+		local q, sell, name = (Row(C.item, id) or "1" .. "0 item " .. id):match("^(%d)(%d+) (.*)$")
+		t = { tonumber(q), tonumber(sell), name }
+		things[id] = t
+	end
+	return t
+end
+
+-- a list of loot: { { id, chance, how many, only for a quest } ... }, world = { [quality] = chance }
+local loots = {}
+local function Loot(n)
+	n = tonumber(n)
+	if not n then return nil end
+	local l = loots[n]
+	if l then return l end
+	l = { world = {} }
+	for part in (C.list[n] or ""):gmatch("%S+") do
+		local q, ch = part:match("^w(%d):(.+)$")
+		if q then l.world[tonumber(q)] = tonumber(ch) else
+			local id, chance, many, quest = part:match("^(%d+):([%d%.]+)%*?([%d%.]*)(q?)$")
+			if id then l[#l + 1] = { tonumber(id), tonumber(chance), tonumber(many) or 1, quest == "q" } end
+		end
+	end
+	loots[n] = l
+	return l
+end
+
+local known = {}
+local function Get(id)
+	local c = known[id]
+	if c == nil then
+		local s = Row(C.creature, id)
+		if not s then known[id] = false return nil end
+		local f = { strsplit("|", s) }
+		c = { id = id, loot = Loot(f[1]), pockets = Loot(f[3]), rep = f[7], land = tonumber(f[9]), xp = tonumber(f[10]) or 1 }
+		local n, how = (f[2] or ""):match("^(%d+)(%a)$")
+		if n then c.skin, c.how = Loot(n), how end
+		local low, high = (f[4] or ""):match("^(%d+)%-(%d+)$")
+		c.coins = low and (low + high) / 2 or 0
+		local mech, school, taunt = (f[5] or ""):match("^(%x+)%.(%x+)(t?)$")
+		if mech then c.mech, c.school, c.taunt = tonumber(mech, 16), tonumber(school, 16), taunt == "t" end
+		if f[6] and f[6] ~= "" then
+			c.resist = {}
+			for k, v in f[6]:gmatch("(%d):(%d+)") do c.resist[tonumber(k)] = tonumber(v) end
+		end
+		if f[8] and f[8] ~= "" then
+			c.harder = {}
+			for d in f[8]:gmatch("%d+") do c.harder[#c.harder + 1] = tonumber(d) end
+		end
+		local least, most, every, school = (f[11] or ""):match("^(%d+)%-(%d+)%-([%d%.]+)%-?(%d?)$")
+		if least then c.hits = { tonumber(least), tonumber(most), every, tonumber(school) } end
+		c.low = f[12]
+		known[id] = c
+	end
+	return c or nil
+end
+
+-- as it is in the difficulty you are in
+local function Here(c)
+	if not c or not c.harder then return c end
+	local _, kind, level, _, _, heroic, dynamic = GetInstanceInfo()
+	if kind ~= "party" and kind ~= "raid" then return c end
+	level = level or 1
+	if kind == "raid" and dynamic and heroic == 1 and level <= 2 then level = level + 2 end
+	local other = level > 1 and c.harder[level - 1]
+	return other and other > 0 and Get(other) or c
+end
+
+function ST.IdOf(guid)
+	local kind = guid and guid:sub(3, 5)
+	if kind == "F13" or kind == "F15" or kind == "F53" then return tonumber(guid:sub(8, 12), 16) end
+end
+function ST.Mob(id) return Get(id) end
+
+-- ------------------------------------------------------------------------------------------------
+-- how often it was killed
+-- ------------------------------------------------------------------------------------------------
+local function Kills()
+	local all = ShaggyTooltipsDB.kills
+	if type(all) ~= "table" then all = {} ShaggyTooltipsDB.kills = all end
+	local key = (GetRealmName() or "?") .. "-" .. (UnitName("player") or "?")
+	all[key] = all[key] or {}
+	return all[key]
+end
+
+-- ------------------------------------------------------------------------------------------------
+-- the lines
+-- ------------------------------------------------------------------------------------------------
+-- the experience for one, by the game's own rules (at the usual rate)
+local function Experience(c, level, unit)
+	local mine = UnitLevel("player")
+	local grey = mine <= 5 and 0 or mine <= 39 and mine - 5 - floor(mine / 10) or mine <= 59 and mine - 1 - floor(mine / 5) or mine - 9
+	if level <= grey then return 0 end
+	local base = c.land == 2 and 580 or c.land == 1 and 235 or 45
+	local xp
+	if level >= mine then xp = floor(((mine * 5 + base) * (20 + min(level - mine, 4)) / 10 + 1) / 2)
+	else
+		local zero = 17
+		for _, z in ipairs({ { 8, 5 }, { 10, 6 }, { 12, 7 }, { 16, 8 }, { 20, 9 }, { 30, 11 }, { 40, 12 }, { 45, 13 }, { 50, 14 }, { 55, 15 }, { 60, 16 } }) do
+			if mine < z[1] then zero = z[2] break end
+		end
+		xp = (mine * 5 + base) * (zero + level - mine) / zero
+	end
+	local kind = UnitClassification(unit)
+	if kind == "elite" or kind == "rareelite" or kind == "worldboss" then xp = xp * (IsInInstance() and 2.75 or 2) end
+	xp = xp * c.xp
+	local n = GetNumPartyMembers() + 1
+	xp = xp * (({ 1, 1, 1.166, 1.3, 1.4 })[n] or 1) / n
+	local rested = (GetXPExhaustion() or 0) > 0
+	return floor(xp * (rested and 2 or 1) + 0.5), rested
+end
+
+local function PriceOf(id)
+	local t = Thing(id)
+	local market = t[1] > 0 and ShaggyPrices and ShaggyPrices.Get(id)
+	-- (the auction house keeps a twentieth)
+	return max(t[2], (market or 0) * 0.95)
+end
+local SKILL = { s = "Skinning", h = "Herbalism", m = "Mining", e = "Engineering" }
+local function SkillOf(name)
+	for i = 1, GetNumSkillLines() do
+		local n, head, _, rank = GetSkillLineInfo(i)
+		if n == name and not head then return rank end
+	end
+end
+
+-- the game's kinds of hindrance: number -> name
+local MECH = { [1] = "Mind control", [2] = "Disorient", [3] = "Disarm", [5] = "Fear", [6] = "Grip", [7] = "Root", [9] = "Silence", [10] = "Sleep", [11] = "Slow",
+	[12] = "Stun", [13] = "Freeze", [14] = "Incapacitate", [15] = "Bleed", [17] = "Polymorph", [18] = "Banish", [20] = "Shackle", [23] = "Turn", [24] = "Horror",
+	[26] = "Interrupt", [30] = "Sap" }
+local ORDER = { 12, 14, 30, 17, 13, 5, 23, 24, 18, 20, 10, 2, 1, 7, 11, 6, 9, 26, 3, 15 }
+local SCHOOL = { [0] = "Physical", "Holy", "Fire", "Nature", "Frost", "Shadow", "Arcane" }
+local function Bit(mask, n) return floor(mask / 2 ^ n) % 2 == 1 end
+local function Immune(c)
+	local out = {}
+	if not c.mech then return out end
+	for i = 0, 6 do if Bit(c.school, i) then out[#out + 1] = SCHOOL[i] end end
+	if c.taunt then out[#out + 1] = "Taunt" end
+	for _, n in ipairs(ORDER) do if Bit(c.mech, n) then out[#out + 1] = MECH[n] end end
+	return out
+end
+
+local STAND = { [0] = "hated", "hostile", "unfriendly", "neutral", "friendly", "honored", "revered", "exalted" }
+local standing, stoodAt
+local function Standing(name)
+	if not standing or GetTime() - stoodAt > 15 then
+		standing, stoodAt = {}, GetTime()
+		for i = 1, GetNumFactions() do
+			local n, _, stand = GetFactionInfo(i)
+			if n then standing[n] = stand and stand - 1 end
+		end
+	end
+	return standing[name]
+end
+local function Reputation(tip, c)
+	if not c.rep or c.rep == "" then return end
+	local side = UnitFactionGroup("player") == "Horde" and "H" or "A"
+	for who, id, value, top in c.rep:gmatch("([AH]?)(%d+):(%-?[%d%.]+):(%d)") do
+		local name = C.faction[tonumber(id)]
+		if name and (who == "" or who == side) then
+			value, top = tonumber(value), tonumber(top)
+			local have = Standing(name)
+			-- (only up to a standing: past it, it gives no more)
+			if not (value > 0 and have and have > top) then
+				tip:AddDoubleLine(name, (value > 0 and "|cff40ff40+" or "|cffff5040") .. value .. "|r" .. (value > 0 and top < 7 and GREY .. "  until " .. STAND[top] .. "|r" or ""), 1, 0.82, 0, 1, 1, 1)
+			end
+		end
+	end
+end
+
+local function Percent(v) return v >= 10 and ("%d%%"):format(v + 0.5) or v >= 1 and ("%.1f%%"):format(v):gsub("%.0%%", "%%") or ("%.2f%%"):format(v) end
+local function Named(id)
+	local t = Thing(id)
+	local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[t[1]]
+	return t[3], c and c.r or 1, c and c.g or 1, c and c.b or 1
+end
+local QUALITY = { [0] = "grey", "white", "green", "blue", "epic", "legendary" }
+
+local function Drops(tip, c)
+	local l = c.loot
+	if not l or (#l == 0 and not next(l.world)) then return end
+	local list = {}
+	for _, d in ipairs(l) do list[#list + 1] = d end
+	local function Score(d)
+		local q = Thing(d[1])[1]
+		return q >= 3 and q * 1000 + d[2] or (q == 2 and d[2] * 3 or q == 0 and d[2] / 100 or d[2])
+	end
+	table.sort(list, function(a, b)
+		local x, y = Score(a), Score(b)
+		if x ~= y then return x > y end
+		return a[1] < b[1]
+	end)
+	local most = 28
+	tip:AddLine("Drops", 1, 0.82, 0)
+	for i = 1, min(most, #list) do
+		local d = list[i]
+		local name, r, g, b = Named(d[1])
+		local n = d[3] > 1 and (" x%.1f"):format(d[3]):gsub("%.0$", "") or ""
+		local price = not d[4] and PriceOf(d[1]) or 0
+		tip:AddDoubleLine("  " .. name .. n, (d[4] and GREY .. "for a quest  |r" or price > 0 and ShaggyPrices and GREY .. ShaggyPrices.Money(price) .. "  |r" or "") .. Percent(d[2]), r, g, b, 1, 1, 1)
+	end
+	local w = {}
+	for q = 5, 0, -1 do
+		if l.world[q] then
+			local k = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+			w[#w + 1] = ("|cff%02x%02x%02x%s|r %s"):format((k and k.r or 1) * 255, (k and k.g or 1) * 255, (k and k.b or 1) * 255, QUALITY[q], Percent(l.world[q]))
+		end
+	end
+	if #w > 0 then tip:AddLine("  Any world drop: " .. table.concat(w, ", "), 0.8, 0.8, 0.8) end
+	if #list > most then tip:AddLine("  " .. #list - most .. " more", 0.6, 0.6, 0.6) end
+end
+
+-- 1234567 -> 1,234,567
+local function Big(n)
+	local s = ("%d"):format(n)
+	while true do
+		local k
+		s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
+		if k == 0 then return s end
+	end
+end
+
+-- (low: what it does at low health is the same in every difficulty)
+local function Add(tip, unit, c, all, low)
+	local level = UnitLevel(unit) or 1
+	if level < 1 then level = 83 end
+	if On("mobHealth") then
+		local health, mana = UnitHealthMax(unit) or 0, UnitPowerType(unit) == 0 and UnitPowerMax(unit, 0) or 0
+		if health > 0 then tip:AddDoubleLine("Max health", Big(health), 1, 0.82, 0, 1, 1, 1) end
+		if mana > 0 then tip:AddDoubleLine("Max mana", Big(mana), 1, 0.82, 0, 1, 1, 1) end
+	end
+	if On("mobDamage") and c.hits then
+		local h = c.hits
+		tip:AddDoubleLine("Damage", (h[1] ~= h[2] and Big(h[1]) .. "-" or "") .. Big(h[2]) .. (h[4] and " " .. SCHOOL[h[4]] or "") .. GREY .. "  every " .. h[3] .. " s|r", 1, 0.82, 0, 1, 1, 1)
+		tip:AddDoubleLine("DPS", Big(floor((h[1] + h[2]) / 2 / tonumber(h[3]) + 0.5)), 1, 0.82, 0, 1, 1, 1)
+	end
+	if On("mobKills") then
+		local n = Kills()[tip.shaggyMob] or 0
+		tip:AddDoubleLine("Killed", n == 1 and "once" or n .. " times", 1, 0.82, 0, 1, 1, 1)
+	end
+	if On("mobXP") and UnitLevel("player") < (MAX_PLAYER_LEVEL or 80) and not UnitIsDead(unit) then
+		local xp, rested = Experience(c, level, unit)
+		local need = UnitXPMax("player") - UnitXP("player")
+		if xp > 0 then tip:AddDoubleLine("Kills to level", math.ceil(need / xp) .. GREY .. "  " .. xp .. (rested and " rested" or "") .. " xp each|r", 1, 0.82, 0, 1, 1, 1) end
+	end
+	if On("mobGold") and c.coins > 0 then
+		local coins = floor(c.coins + 0.5)
+		tip:AddDoubleLine("Gold per kill", (ShaggyPrices and ShaggyPrices.Money(coins) or GetCoinTextureString(coins)) .. GREY .. "  about|r", 1, 0.82, 0, 1, 1, 1)
+	end
+	if On("mobSkin") and c.skin then
+		local have = SkillOf(SKILL[c.how])
+		if have or all then
+			local need = level < 10 and 1 or level < 20 and (level - 10) * 10 or level * 5
+			local best = c.skin[1]
+			for _, d in ipairs(c.skin) do if d[2] > best[2] then best = d end end
+			tip:AddDoubleLine(SKILL[c.how], (have and (have >= need and "|cff40ff40" or "|cffff5040") or GREY) .. max(1, need) .. "|r" .. (best and "  " .. Thing(best[1])[3] or ""), 1, 0.82, 0, 1, 1, 1)
+			if all then for _, d in ipairs(c.skin) do local name, r, g, b = Named(d[1]) if not d[4] then tip:AddDoubleLine("  " .. name, Percent(d[2]), r, g, b, 1, 1, 1) end end end
+		end
+	end
+	if On("mobPockets") and c.pockets and #c.pockets > 0 and select(2, UnitClass("player")) == "ROGUE" then
+		tip:AddLine("Pockets", 1, 0.82, 0)
+		local list = {}
+		for _, d in ipairs(c.pockets) do list[#list + 1] = d end
+		table.sort(list, function(a, b) return a[2] > b[2] end)
+		for i = 1, min(all and 12 or 2, #list) do local name, r, g, b = Named(list[i][1]) tip:AddDoubleLine("  " .. name, Percent(list[i][2]), r, g, b, 1, 1, 1) end
+	end
+	if On("mobRep") then Reputation(tip, c) end
+	-- what it does when it is nearly dead
+	if On("mobLow") and low and low ~= "" then
+		local out = {}
+		for what, spell, at in low:gmatch("(%a)(%d*):(%d+)") do
+			local does = what == "r" and "runs away" or what == "h" and "calls for help" or spell ~= "" and GetSpellInfo(tonumber(spell))
+			if does then out[#out + 1] = does .. " at " .. at .. "%" end
+		end
+		if #out > 0 then tip:AddLine("Low health: |cffffffff" .. table.concat(out, ", ") .. "|r", 1, 0.5, 0.25, true) end
+	end
+	if On("mobImmune") then
+		local im = Immune(c)
+		if #im > 0 then tip:AddLine("Immune: |cffffffff" .. table.concat(im, ", ") .. "|r", 1, 0.5, 0.25, true) end
+		if c.resist then
+			local r = {}
+			for i = 1, 6 do if c.resist[i] then r[#r + 1] = SCHOOL[i] .. " " .. c.resist[i] end end
+			if #r > 0 then tip:AddLine("Resists: |cffffffff" .. table.concat(r, ", ") .. "|r", 1, 0.5, 0.25, true) end
+		end
+	end
+	if On("mobDrops") and c.loot and (#c.loot > 0 or next(c.loot.world)) then
+		if all then Drops(tip, c) else tip:AddLine("Hold Shift to see drops", 0.6, 0.6, 0.6) end
+	end
+end
+
+-- the green bar under the tooltip goes: the health is told in a line
+local bar = rawget(_G, "GameTooltipStatusBar")
+local function NoBar()
+	if not bar or not bar:IsShown() or not On("mobNoBar") then return end
+	local _, unit = GameTooltip:GetUnit()
+	if unit and UnitExists(unit) then bar:Hide() end
+end
+if bar then
+	bar:HookScript("OnShow", NoBar)
+	bar:HookScript("OnValueChanged", NoBar)
+	GameTooltip:HookScript("OnShow", NoBar)
+end
+
+GameTooltip:HookScript("OnTooltipCleared", function(tip) tip.shaggyMob = nil end)
+GameTooltip:HookScript("OnTooltipSetUnit", function(tip)
+	NoBar()
+	if tip.shaggyMob then return end
+	local _, unit = tip:GetUnit()
+	if not unit then return end
+	if UnitIsPlayer(unit) or UnitPlayerControlled(unit) then
+		-- a player, or a player's pet. (A server that tells only percents says 100: nothing worth a line)
+		local most = UnitHealthMax(unit) or 0
+		if On("plHealth") and most > 0 and not (most == 100 and UnitLevel(unit) ~= 1) then
+			tip.shaggyMob = 0
+			tip:AddDoubleLine("Max health", Big(most), 1, 0.82, 0, 1, 1, 1)
+			tip:Show()
+		end
+		return
+	end
+	local id = ST.IdOf(UnitGUID(unit))
+	if not id then return end
+	-- (one with nothing to tell of it in the list still has its health and your kills)
+	local c = Get(id) or { coins = 0, xp = 1 }
+	local all = IsShiftKeyDown()
+	tip.shaggyMob = id
+	local before = tip:NumLines()
+	Add(tip, unit, Here(c), all, c.low)
+	if tip:NumLines() > before then tip:Show() end
+end)
+
+-- ------------------------------------------------------------------------------------------------
+-- a creature or a player in the world: the tooltip at the mouse (unit frames and things stay where they were)
+-- ------------------------------------------------------------------------------------------------
+-- (at the bottom right of the pointer, which it follows; the game itself can only put it above. Where there is no room at
+-- the edge of the screen: above the pointer, or left of it)
+-- the pointer is about 24 dots of the screen large; the game counts every screen as 768 high
+local away
+local function Away()
+	if not away then
+		local size = GetCurrentResolution and select(GetCurrentResolution(), GetScreenResolutions())
+		local high = tonumber((size or GetCVar("gxResolution") or ""):match("x(%d+)")) or 1080
+		away = 24 * 768 / high
+	end
+	return away
+end
+local wasX, wasY, wasW, wasH
+local function Follow(tip)
+	local x, y = GetCursorPosition()
+	local w, h = tip:GetWidth(), tip:GetHeight()
+	if x == wasX and y == wasY and w == wasW and h == wasH then return end
+	wasX, wasY, wasW, wasH = x, y, w, h
+	local AWAY = Away()
+	local s = tip:GetEffectiveScale()
+	local right = UIParent:GetWidth() * UIParent:GetEffectiveScale()
+	local toLeft = x + AWAY + w * s > right
+	-- (the bar under it, when it is there)
+	local foot = bar and bar:IsShown() and 12 or 0
+	local above = y - AWAY - (h + foot) * s < 0
+	tip:ClearAllPoints()
+	tip:SetPoint((above and "BOTTOM" or "TOP") .. (toLeft and "RIGHT" or "LEFT"), UIParent, "BOTTOMLEFT",
+		(toLeft and x - 4 or x + AWAY) / s, above and y / s + 2 + foot or (y - AWAY) / s)
+end
+if rawget(_G, "GameTooltip_SetDefaultAnchor") then
+	local mine
+	hooksecurefunc(GameTooltip, "SetOwner", function(tip) if not mine then tip.shaggyFollow = nil end end)
+	hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tip, parent)
+		if tip == GameTooltip and parent == UIParent and On("mobMouse") and UnitExists("mouseover") then
+			mine = true
+			tip:SetOwner(parent, "ANCHOR_NONE")
+			mine = nil
+			tip.shaggyFollow, wasX = true, nil
+			Follow(tip)
+		end
+	end)
+	GameTooltip:HookScript("OnUpdate", function(tip)
+		if not tip.shaggyFollow then return end
+		-- (the mouse has left them: gone at once, and not fading behind the pointer)
+		if UnitExists("mouseover") then Follow(tip) else tip:Hide() end
+	end)
+	GameTooltip:HookScript("OnHide", function(tip) tip.shaggyFollow = nil end)
+end
+
+-- ------------------------------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+ev:RegisterEvent("MODIFIER_STATE_CHANGED")
+ev:SetScript("OnEvent", function(_, event, a, b, c, d, e, f)
+	if event == "MODIFIER_STATE_CHANGED" then
+		if (a == "LSHIFT" or a == "RSHIFT") and GameTooltip:IsShown() and UnitExists("mouseover") then
+			local _, unit = GameTooltip:GetUnit()
+			if unit and UnitIsUnit(unit, "mouseover") and not UnitIsPlayer(unit) and ST.IdOf(UnitGUID(unit)) then GameTooltip:SetUnit("mouseover") end
+		end
+	elseif b == "PARTY_KILL" and bit.band(e or 0, 7) > 0 then
+		-- (a: when, b: what, c d e: who did it, f: whom)
+		local id = ST.IdOf(f)
+		if id then
+			local k = Kills()
+			k[id] = (k[id] or 0) + 1
+		end
+	end
+end)

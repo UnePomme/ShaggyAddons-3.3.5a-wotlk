@@ -1,0 +1,22 @@
+## Interface: 30300
+## Title: ShaggyGames|cFF00FF00 v1.10|r
+## Notes: Games to play with other players who have ShaggyGames, or against the computer: Connect 4, chess, checkers, Reversi, Battleboat and poker. /sgames
+## Author: Shaggy
+## Version: 1.10
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyGamesDB
+
+skin\ShaggySkin.lua
+Core.lua
+Net.lua
+Secret.lua
+Search.lua
+Board.lua
+Connect4.lua
+Chess.lua
+Checkers.lua
+Reversi.lua
+SeaBattle.lua
+Poker.lua
+Match.lua
+Window.lua

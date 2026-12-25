@@ -1,0 +1,14 @@
+## Interface: 30300
+## Title: ShaggyCalendar|cFF00FF00 v1.20|r
+## Notes: Holidays, Darkmoon Faire, battleground weekends and fishing contests, your own notes and crafting cooldowns in a calendar, with dates you can move for your server. /scal
+## Author: Shaggy
+## Version: 1.20
+## SavedVariables: ShaggyCalendarDB
+
+skin\ShaggySkin.lua
+Core.lua
+Data.lua
+Window.lua
+Dates.lua
+Notes.lua
+Crafts.lua

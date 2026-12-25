@@ -1,0 +1,14 @@
+## Interface: 30300
+## Title: ShaggyProfile|cFF00FF00 v1.36|r
+## Notes: One profile name for the whole interface: every addon's settings saved and loaded together. /sprofile
+## Author: Shaggy
+## Version: 1.36
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyProfileDB
+## SavedVariablesPerCharacter: ShaggyProfileCharDB
+
+skin\ShaggySkin.lua
+ShaggyProfile.lua
+Settings.lua
+Export.lua
+Import.lua

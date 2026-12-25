@@ -1,0 +1,14 @@
+## Interface: 30300
+## Title: ShaggyOutfits|cFF00FF00 v1.47|r
+## Notes: Sets of gear to change into with one click, and by themselves when you change spec or enter a battleground. /soutfit
+## Author: Shaggy
+## Version: 1.47
+## OptionalDeps: !Shaggy_Core, ShaggyTalents, ShaggyTooltips
+## SavedVariables: ShaggyOutfitsDB
+## SavedVariablesPerCharacter: ShaggyOutfitsCharDB
+
+skin\ShaggySkin.lua
+Core.lua
+Window.lua
+LooksData.lua
+LooksWindow.lua

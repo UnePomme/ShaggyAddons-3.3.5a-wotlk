@@ -1,0 +1,17 @@
+## Interface: 30300
+## Title: ShaggyMessenger|cFF00FF00 v1.132|r
+## Notes: Whispers in a messenger window (sees who runs ShaggyMessenger or WIM, and who is typing), a tidier chat, chat sounds. /sme
+## Author: Shaggy
+## Version: 1.132
+## SavedVariables: ShaggyMessengerDB
+
+skin\ShaggySkin.lua
+Core.lua
+Net.lua
+Levels.lua
+Whispers.lua
+Channels.lua
+Chat.lua
+Sounds.lua
+Window.lua
+Options.lua

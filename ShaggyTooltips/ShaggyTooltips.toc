@@ -1,0 +1,17 @@
+## Interface: 30300
+## Title: ShaggyTooltips|cFF00FF00 v1.60|r
+## Notes: Market value, disenchant value, vendor price, GearScore, new appearances and where an item comes from; what a creature drops and is immune to. /stt
+## Author: Shaggy
+## Version: 1.60
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyTooltipsDB
+
+skin\ShaggySkin.lua
+ShaggyPrices.lua
+Sources.lua
+ShaggyTooltips.lua
+GearScore.lua
+Transmog.lua
+Creatures.lua
+Mobs.lua
+Import.lua

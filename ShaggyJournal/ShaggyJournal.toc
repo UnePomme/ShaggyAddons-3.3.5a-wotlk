@@ -1,0 +1,19 @@
+## Interface: 30300
+## Title: ShaggyJournal|cFF00FF00 v1.27|r
+## Notes: Mounts and pets, reputations, attunements, achievements and all your characters in one window: what you have, what is missing, and where it comes from. /sj
+## Author: Shaggy
+## Version: 1.27
+## OptionalDeps: !Shaggy_Core, ShaggyTooltips
+## SavedVariables: ShaggyJournalDB
+
+skin\ShaggySkin.lua
+Core.lua
+Data.lua
+Window.lua
+Companions.lua
+Reputation.lua
+Doors.lua
+Achievements.lua
+GameWindows.lua
+Theirs.lua
+Characters.lua

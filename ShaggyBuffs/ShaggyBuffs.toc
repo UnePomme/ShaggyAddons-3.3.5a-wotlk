@@ -1,0 +1,15 @@
+## Interface: 30300
+## Title: ShaggyBuffs|cFF00FF00 v1.20|r
+## Notes: Your class's buffs on a bar: group buffs with who lacks them, and your aspect, armor, presence, shout or shield. For paladins: blessings shared with every PallyPower and ShaggyBuffs in the group. /sbuffs
+## Author: Shaggy
+## Version: 1.20
+## OptionalDeps: !Shaggy_Core
+## SavedVariables: ShaggyBuffsDB
+## SavedVariablesPerCharacter: ShaggyBuffsCharDB
+
+skin\ShaggySkin.lua
+Core.lua
+Paladin.lua
+Bar.lua
+Classes.lua
+Window.lua
