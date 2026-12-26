@@ -1,4 +1,4 @@
-# ShaggyLoot 1.27
+# ShaggyLoot 1.31
 
 Looting, loot rolls and vendors. Settings: `/sloot` (or `/shaggyloot`). `/sloot anchors` shows two boxes to drag: where
 the loot rolls and the loot feed go. `/sloot fast` switches fast loot off and on.
@@ -20,7 +20,8 @@ by a name rule. Bind-on-pickup items are left to you unless you say otherwise.
 **Loot feed.** Off unless ticked: a floating, fading list of what you receive (with your new total), money picked up
 and the rare or better items your group receives.
 
-**Vendors.** The vendor's goods as one scrolling list with a search box: prices in gold, honor, arena points and
+**Vendors.** The vendor's goods as one scrolling list with a search box (type a name, or a kind: neck, trinket,
+shoulder, plate, gem; the arrow beside it lists the kinds this vendor has): prices in gold, honor, arena points and
 tokens; what you cannot use in red; recipes, mounts and pets you already know greyed out; how many you own; how
 many are left. "Usable" leaves out what you cannot use or already know. Click buys one, Shift-click picks how
 many, Alt-click buys a full stack; a purchase paid in honor, points or tokens asks first. The mouse over a

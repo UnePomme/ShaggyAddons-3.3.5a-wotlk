@@ -7,8 +7,9 @@
 	  the grid      your character in each look of the kind chosen. Click one: it goes into the look you are
 	                putting together (at the left). Ctrl-click: the game's dressing room. Shift-click: into chat.
 	  at the left   the look so far, on your character, and under it a list of its things, to scroll: click one to take
-	                it out of the look. "Save" keeps it as a transmog set: it is listed with your
-	                outfits, with (Transmog) after its name.
+	                it out of the look. "Save" keeps what the model has on (your own gear too, when "My gear" is on)
+	                under a name. "Load" fills the grid with the looks you have saved, each on your
+	                character: click one to have it back. They are listed with your outfits too.
 	With ShaggyTooltips, a look you have not collected yet is marked "new", and the list can be kept to those.
 	The game knows a thing only once the server has told it: things you have never met are asked for as you go,
 	and fill in after a moment.
@@ -26,6 +27,7 @@ local COLORS = { { "k", "Black", 0.12, 0.12, 0.12 }, { "w", "White", 0.95, 0.95,
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "e6cc80" }
 
 local win, cells, preview, parsed = nil, {}, nil, {}
+local saved = false                                     -- the grid shows your saved looks ("Load")
 local cat, page, list, look, text, bare = 1, 1, {}, {}, "", true
 local showHave, showNew, colour = false, false, nil     -- "Collected", "Not collected", the colour looked for
 local quality = nil                                     -- the qualities looked for: { [3] = true, ... } (nil: any)
@@ -72,6 +74,7 @@ local function Ask(id)
 end
 
 local function Filter()
+	saved = false          -- (whatever is looked for, it is among all the looks again)
 	local all = Parse(cat)
 	local want = text:lower()
 	-- (both ticks, or neither: everything)
@@ -169,16 +172,17 @@ local function Pullable(frame, pose)
 	frame:SetScript("OnMouseUp", function(self, button)
 		if pull.from == self and pull.button == button then pull:Hide() end
 		if button == "RightButton" and not self.pulled then
+			if self.look then self.onMenu(self.look) return end      -- (a saved look: its menu instead)
 			pose.turn, pose.zoom, pose.x, pose.y = 0, 0, 0, 0
 			PoseAll(pose)
 		end
 	end)
 end
 
-local function Dress(model, items)
+local function Dress(model, items, strip)
 	model:SetPosition(0, 0, 0)
 	model:SetUnit("player")
-	if bare then model:Undress() end
+	if strip or bare then model:Undress() end
 	for _, part in ipairs(SO.PARTS) do
 		if items[part] then model:TryOn("item:" .. items[part]) end
 	end
@@ -313,10 +317,10 @@ PaintLook = function()
 		local id = look[part]
 		if id then
 			local name, _, quality = GetItemInfo(id)
-			local cost = SO.PartCost(part)
+			local cost = SO.PartCost(part, id)
 			local words = ("|cff999999%s|r  |cff%s%s|r"):format(SO.PART_NAME[part], QUALITY[quality or 1] or "ffffff", name or ("item " .. id))
 			-- (its cost on a line of its own, so that a long name and the coins never share one)
-			if SO.Pricing() then words = words .. "\n      " .. (cost and SO.CoinWords(cost) or "|cffff4030nothing worn|r") end
+			if SO.Pricing() and cost ~= 0 then words = words .. "\n      " .. (cost and SO.CoinWords(cost) or "|cffff4030nothing worn|r") end
 			things[#things + 1] = { part, words }
 		end
 	end
@@ -335,10 +339,35 @@ PaintLook = function()
 	FillParts(things, #things == 0 and "|cff999999Click a look in the grid to put it in.|r" or table.concat(foot, "\n"))
 end
 
+-- the names under the saved looks: green for the one at the left
+local function SavedNames()
+	for _, cell in ipairs(cells) do
+		if cell.look and cell:IsShown() then
+			cell.name:SetText((win.editing == cell.look.name and "|cff40ff40" or "|cffffd100") .. cell.look.name .. "|r")
+		end
+	end
+end
+
+local function PaintSaved(cell, set)
+	cell.look = set
+	if not set then cell:Hide() return end
+	cell:Show()
+	local n = 0
+	for _, id in pairs(set.items) do
+		n = n + 1
+		if not GetItemInfo(id) then waiting = true Ask(id) end
+	end
+	Dress(cell.model, set.items, true)
+	Pose(cell.model, gridPose)
+	cell.more:SetText(n .. (n == 1 and " piece" or " pieces"))
+	cell.new:SetText("")
+end
+
 local function Paint()
 	if not win or not win:IsShown() then return end
 	local d = DATA[cat]
-	win.kind:SetText(d and (d[1] == "Other" or d[1] == "Weapons") and d[2] or (d and (d[1] .. ": " .. d[2])) or "?")
+	win.load:SetText(saved and "Back" or "Load")
+	win.kind:SetText(saved and "Saved looks" or d and (d[1] == "Other" or d[1] == "Weapons") and d[2] or (d and (d[1] .. ": " .. d[2])) or "?")
 	local pages = math.max(1, math.ceil(#list / PER))
 	page = math.max(1, math.min(page, pages))
 	win.pageText:SetText(("%d / %d   (%d looks)"):format(page, pages, #list))
@@ -347,8 +376,10 @@ local function Paint()
 	waiting = false
 	for k, cell in ipairs(cells) do
 		local items = k <= PER and list[(page - 1) * PER + k] or nil
-		cell.items = items
-		if items then
+		cell.items, cell.look = (not saved) and items or nil, nil
+		if saved then
+			PaintSaved(cell, items)
+		elseif items then
 			local id = items[1]
 			local name, link, quality = GetItemInfo(id)
 			cell:Show()
@@ -376,8 +407,94 @@ local function Paint()
 			cell:Hide()
 		end
 	end
+	if saved then SavedNames() end
 	PaintLook()
 end
+
+-- ------------------------------------------------------------------------------------------------
+-- saving and loading
+-- ------------------------------------------------------------------------------------------------
+local function TwoHands(id) return id and select(9, GetItemInfo(id)) == "INVTYPE_2HWEAPON" end
+
+-- what the model at the left has on: the look, and under it your own gear when "My gear" is on
+local function OnModel()
+	local out = {}
+	if not bare then
+		out = SO.WornLook()
+		-- (a two-handed weapon put in the look: your shield is not held beside it)
+		if look.MAINHAND and not look.OFFHAND and TwoHands(look.MAINHAND) and not TwoHands(out.MAINHAND) then out.OFFHAND = nil end
+	end
+	for part, id in pairs(look) do out[part] = id end
+	return out
+end
+
+-- a saved look, back at the left just as it was saved (so without your own gear under it)
+local function Load(set)
+	look = {}
+	for part, id in pairs(set.items) do look[part] = id end
+	win.editing = set.name
+	bare = true
+	PaintLook()
+	SavedNames()
+end
+
+-- the grid with your saved looks, or back to all looks
+local function ShowSaved(on)
+	if on and #SO.Looks() == 0 then
+		SO.Print("you have no saved looks yet. \"Save\" keeps what the model at the left has on.")
+		on = false
+	end
+	page = 1
+	if on then saved, list = true, SO.Looks() else Filter() end
+	Paint()
+end
+
+local function Keep(name, items)
+	local ok, why = SO.SaveLook(name, items)
+	if not ok then SO.Print(why) return end
+	-- (from here on the look at the left is the one that was saved, piece by piece)
+	look, bare, win.editing = items, true, why
+	SO.Print(("the look \"%s\" has been saved. \"Load\" in the Looks window brings it back."):format(why))
+	SO.Refresh()
+end
+
+local function Save()
+	local items = OnModel()
+	if not next(items) then
+		SO.Print("the model has nothing on: click looks in the grid, or \"My gear\" for what you are wearing.")
+		return
+	end
+	SO.AskName("A name for this look:", win.editing or "", function(name)
+		local there = SO.FindLook((name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.NAME_MAX))
+		if there and there.name ~= win.editing then
+			SO.AskSure(("There is a look called \"%s\" already. Replace it?"):format(there.name), function() Keep(name, items) end)
+		else
+			Keep(name, items)
+		end
+	end)
+end
+
+-- a right-click on a saved look
+local savedMenu
+local function SavedMenu(set)
+	savedMenu = savedMenu or CreateFrame("Frame", "ShaggyOutfitsSavedMenu", UIParent, "UIDropDownMenuTemplate")
+	EasyMenu({
+		{ text = set.name, isTitle = true, notCheckable = true },
+		{ text = "Load", notCheckable = true, func = function() Load(set) end },
+		{ text = "Dressing room", notCheckable = true, func = function() SO.TryLook(set.name) end },
+		{ text = "Rename", notCheckable = true, func = function()
+			SO.AskName("Another name for \"" .. set.name .. "\":", set.name, function(name)
+				local ok, why = SO.RenameLook(set.name, name)
+				if not ok then SO.Print(why) end
+				SO.Refresh()
+			end)
+		end },
+		{ text = "Delete", notCheckable = true, func = function() SO.AskDeleteLook(set.name) end },
+		{ text = CANCEL or "Cancel", notCheckable = true },
+	}, savedMenu, "cursor", 0, 0, "MENU")
+end
+function SO.LookRenamed(was, new) if win and win.editing == was then win.editing = new end end
+
 -- a page on or back. At the first and the last one nothing happens (painting it again would make all the models blink)
 local function Turn(by)
 	local to = math.max(1, math.min(math.max(1, math.ceil(#list / PER)), page + by))
@@ -385,7 +502,15 @@ local function Turn(by)
 	page = to
 	Paint()
 end
-SO.LooksRefresh = function() if win and win:IsShown() then PaintLook() end end
+-- (something was saved, renamed or deleted, or your gear changed)
+SO.LooksRefresh = function()
+	if not win then return end
+	if win.editing and not SO.FindLook(win.editing) then win.editing = nil end
+	if not win:IsShown() then return end
+	if not saved then PaintLook() return end
+	if #SO.Looks() == 0 then page = 1 Filter() else list = SO.Looks() end
+	Paint()
+end
 
 local function SetKind(index)
 	cat, page = index, 1
@@ -429,7 +554,9 @@ local function Cell(k)
 	local hi = cell:CreateTexture(nil, "HIGHLIGHT")
 	hi:SetAllPoints()
 	hi:SetTexture(1, 1, 1, 0.08)
+	cell.onMenu = SavedMenu
 	cell:SetScript("OnEnter", function(self)
+		if self.look then SO.LookTip(self, "Click: load it.  Right-click: rename, delete.") return end
 		if not self.items then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetHyperlink("item:" .. self.items[1])
@@ -441,7 +568,9 @@ local function Cell(k)
 	cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	Pullable(cell, gridPose)
 	cell:SetScript("OnClick", function(self)
-		if self.pulled or not self.items then return end     -- (the end of a pull is no click)
+		if self.pulled then return end     -- (the end of a pull is no click)
+		if self.look then Load(self.look) return end
+		if not self.items then return end
 		local id = self.items[1]
 		local _, link = GetItemInfo(id)
 		if IsControlKeyDown() then
@@ -480,7 +609,7 @@ local function Layout()
 	end
 	-- the pages: in the middle of the foot, or as far right of "My gear" as they must be in a narrow window
 	win.pageText:ClearAllPoints()
-	win.pageText:SetPoint("BOTTOM", win, "BOTTOM", math.max(0, 392 - w / 2), 16)
+	win.pageText:SetPoint("BOTTOM", win, "BOTTOM", math.max(0, 392 - w / 2), 16)      -- (clear of the four buttons)
 	local db = SO.DB()
 	db.looksW, db.looksH = math.floor(w + 0.5), math.floor(h + 0.5)
 	FitParts()
@@ -638,19 +767,7 @@ local function Create()
 	preview:SetScript("OnMouseWheel", function(self, delta) lookPose.turn = lookPose.turn + delta * 0.4 Pose(self, lookPose) end)
 	Pullable(preview, lookPose)
 	MakeParts()
-	local save = Button(win, "Save", 72, function()
-		if not next(look) then SO.Print("there is nothing in the look yet: click things in the grid to put them in.") return end
-		local pop = StaticPopup_Show("SHAGGYOUTFITS_NAME", "A name for the transmog set:")
-		if pop then
-			pop.data = { was = win.editing or "", done = function(name)
-				local ok, why = SO.SaveLook(name, look)
-				if ok then win.editing = name SO.Print(("\"%s\" (Transmog) has been saved."):format(name:sub(1, SO.NAME_MAX))) else SO.Print(why) end
-				SO.Refresh()
-			end }
-			pop.editBox:SetText(win.editing or "")
-			pop.editBox:HighlightText()
-		end
-	end, "Keeps the look at the left as a transmog set. It is listed with your outfits, with (Transmog) after its name.")
+	local save = Button(win, "Save", 58, Save, "Keeps what the model at the left has on, under a name.")
 	save:SetPoint("BOTTOMLEFT", 12, 12)
 	-- (a server's own rules: off unless asked for)
 	local price = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
@@ -675,15 +792,18 @@ local function Create()
 		GameTooltip:Show()
 	end)
 	price:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	local clear = Button(win, "Clear", 72, function()
+	local load = Button(win, "Load", 58, function() ShowSaved(not saved) end, "Your saved looks, in the grid: click one to have it at the left again. Click this once more for all looks.")
+	load:SetPoint("LEFT", save, "RIGHT", 4, 0)
+	win.load = load
+	local clear = Button(win, "Clear", 62, function()
 		-- (everything goes: the look, and your own gear if "My gear" had put it on)
 		look = {}
 		win.editing = nil
 		bare = true
 		Paint()
 	end, "Takes everything out of the look, and your own gear off the models.")
-	clear:SetPoint("LEFT", save, "RIGHT", 4, 0)
-	local own = Button(win, "My gear", 78, function() bare = not bare PaintLook() Paint() end, "With or without what you are wearing under the look.")
+	clear:SetPoint("LEFT", load, "RIGHT", 4, 0)
+	local own = Button(win, "My gear", 78, function() bare = not bare PaintLook() Paint() end, "With or without what you are wearing under the look. With it on, \"Save\" keeps your gear as well.")
 	own:SetPoint("LEFT", clear, "RIGHT", 4, 0)
 
 	-- at the top: the kind, the search, the pages
@@ -889,9 +1009,5 @@ function SO.EditLook(name)
 	local set = SO.FindLook(name)
 	if not set then return end
 	if not win or not win:IsShown() then SO.ToggleLooks() end
-	if not win then return end
-	look = {}
-	for part, id in pairs(set.items) do look[part] = id end
-	win.editing = set.name
-	PaintLook()
+	if win then Load(set) end
 end

@@ -106,6 +106,9 @@ local function Words(kind, spell)
 	words:Show()
 end
 
+-- the game's sound effects are off (Ctrl+S, or in its sound options): the alerts make no sound either
+function SA.Muted() return GetCVar("Sound_EnableAllSound") == "0" or GetCVar("Sound_EnableSFX") == "0" end
+
 -- force: a test (plays whatever the settings say about being switched off or how long ago the last one was)
 function SA.Alert(kind, spell, force)
 	local db = SA.DB()
@@ -118,7 +121,7 @@ function SA.Alert(kind, spell, force)
 		if kind ~= "high" and last.high and now - last.high < 0.6 then return false end
 		last[kind] = now
 	end
-	PlaySoundFile(SOUNDS .. FILE[kind] .. max(1, min(3, db.volume or 2)) .. ".wav")
+	if not SA.Muted() then PlaySoundFile(SOUNDS .. FILE[kind] .. max(1, min(3, db.volume or 2)) .. ".wav") end
 	if db.words then Words(kind, spell) end
 	if kind == "high" and db.flash then Flash() end
 	return true
@@ -182,6 +185,7 @@ play:SetScript("OnUpdate", function(self, e)
 	end
 end)
 function SA.Test(kind)
+	if SA.Muted() then SA.Print("no sound: the game's sound effects are off (Ctrl+S switches them on and off).") end
 	if kind then SA.Alert(kind, ({ high = "Defile", low = "Blizzard", fail = "Shockwave" })[kind], true) return end
 	if play:IsShown() then play:Hide() SA.Print("the test is stopped.") return end
 	play.t, play.at = 0, 1

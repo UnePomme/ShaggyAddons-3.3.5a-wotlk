@@ -141,7 +141,7 @@ end
 -- They are yours to look at and to work from: the game has no way for an addon to put a look on, that is done at
 -- the transmogrifier.
 -- ------------------------------------------------------------------------------------------------
-SO.LOOK_MAX = 10
+SO.LOOK_MAX = 40
 SO.PARTS = { "HEAD", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "MAINHAND", "OFFHAND", "RANGED" }
 SO.PART_NAME = { HEAD = "Head", SHOULDER = "Shoulder", BACK = "Back", CHEST = "Chest", SHIRT = "Shirt", TABARD = "Tabard", WRIST = "Wrist",
 	HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet", MAINHAND = "Main hand", OFFHAND = "Off hand", RANGED = "Ranged" }
@@ -172,11 +172,29 @@ local PART_SLOT = { HEAD = 1, SHOULDER = 3, BACK = 15, CHEST = 5, SHIRT = 4, TAB
 
 function SO.Pricing() return SO.DB().tmogPrice and true or false end
 
--- the cost of one piece, in copper (nil: you wear nothing there, so there is nothing to give the look to)
-function SO.PartCost(part)
+-- what you are wearing that shows, as a look: { HEAD = 51255, ... }. (The things themselves: the game does not tell an
+-- addon which look the transmogrifier has put over one.) A helm or cloak you have hidden is left out, and what is
+-- carried in the ranged slot too, unless you are a hunter: it would take the weapons' place on the model.
+function SO.WornLook()
+	local out = {}
+	for part, slot in pairs(PART_SLOT) do
+		local link = GetInventoryItemLink("player", slot)
+		local id = link and tonumber(link:match("item:(%d+)"))
+		if part == "HEAD" and ShowingHelm and not ShowingHelm() then id = nil end
+		if part == "BACK" and ShowingCloak and not ShowingCloak() then id = nil end
+		if part == "RANGED" and select(2, UnitClass("player")) ~= "HUNTER" then id = nil end
+		out[part] = id
+	end
+	return out
+end
+
+-- the cost of one piece, in copper (nil: you wear nothing there, so there is nothing to give the look to; 0: it is the
+-- very thing you are wearing there)
+function SO.PartCost(part, id)
 	local slot = PART_SLOT[part]
 	local link = slot and GetInventoryItemLink("player", slot)
 	if not link then return nil end
+	if id and tonumber(link:match("item:(%d+)")) == id then return 0 end
 	local sell = select(11, GetItemInfo(link)) or 0
 	local c = SO.Ruleset().cost
 	return math.floor(math.max(c.least, sell) * c.times + 0.5) + c.more
@@ -185,8 +203,8 @@ end
 -- the cost of a whole look: copper, and how many of its pieces have nothing worn under them
 function SO.LookCost(items)
 	local total, bare = 0, 0
-	for part in pairs(items or {}) do
-		local cost = SO.PartCost(part)
+	for part, id in pairs(items or {}) do
+		local cost = SO.PartCost(part, id)
 		if cost then total = total + cost else bare = bare + 1 end
 	end
 	return total, bare
@@ -227,11 +245,11 @@ function SO.SaveLook(name, items)
 	local copy = {}
 	for part, id in pairs(items) do copy[part] = id end
 	local old = SO.FindLook(name)
-	if old then old.items = copy return true end
+	if old then old.items = copy return true, old.name end
 	local looks = SO.Looks()
 	if #looks >= SO.LOOK_MAX then return false, ("%d transmog sets at most."):format(SO.LOOK_MAX) end
 	looks[#looks + 1] = { name = name, items = copy }
-	return true
+	return true, name
 end
 
 function SO.DeleteLook(name)
@@ -247,6 +265,7 @@ function SO.RenameLook(name, new)
 	if not look or new == "" then return false, "A transmog set needs a name." end
 	local other = SO.FindLook(new)
 	if other and other ~= look then return false, "There is a transmog set of that name already." end
+	if SO.LookRenamed then SO.LookRenamed(look.name, new) end
 	look.name = new
 	return true
 end

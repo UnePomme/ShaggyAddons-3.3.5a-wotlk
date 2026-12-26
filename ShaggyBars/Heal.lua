@@ -1231,11 +1231,41 @@ local function Listen(on)
 	end
 end
 
--- range, and healing on its way: looked at five times a second
+-- life and power: the game's own word that they changed comes late, and not for each change. So they are looked at 30 times
+-- a second as well, and only what is different is drawn again
+local quick = 0
+local function Quick()
+	local power = bar.cfg.power
+	for _, b in ipairs(buttons) do
+		if b:IsShown() and not b.fake and UnitExists(b.unit) then
+			local u = b.unit
+			local hp, most, gone = UnitHealth(u), UnitHealthMax(u), (UnitIsDeadOrGhost(u) or not UnitIsConnected(u)) and true or false
+			if hp ~= b.sawHP or most ~= b.sawMax or gone ~= b.sawGone then
+				b.sawHP, b.sawMax, b.sawGone = hp, most, gone
+				UpdateHealth(b)
+				b.sawPower = nil
+			end
+			if power then
+				local p, pMost = UnitPower(u), UnitPowerMax(u)
+				if p ~= b.sawPower or pMost ~= b.sawPowerMax then
+					b.sawPower, b.sawPowerMax = p, pMost
+					UpdatePower(b)
+				end
+			end
+		end
+	end
+end
+
+-- range, and healing on its way: looked at ten times a second
 local tick = 0
 ev:SetScript("OnUpdate", function(self, e)
+	quick = quick + e
+	if quick >= 0.033 then
+		quick = 0
+		if bar and bar.cfg.enabled ~= false then Quick() end
+	end
 	tick = tick + e
-	if tick < 0.2 then return end
+	if tick < 0.1 then return end
 	tick = 0
 	if not bar or bar.cfg.enabled == false then return end
 	local c = bar.cfg

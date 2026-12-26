@@ -188,28 +188,33 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the button on the vendor window
 -- ------------------------------------------------------------------------------------------------
-local ROW_X, ROW_Y, STEP = 31, 89, 36   -- the first place in the row, and from one button to the next
-local JUNK_X = 28.5   -- Sell junk: halfway between the edge of the panel and the first repair button
+local MIDDLE, ROW_Y, STEP = 97, 89, 36   -- the middle of the panel the buttons are in, and from one button to the next
 local button
 
--- the repair buttons one place to the right. The game puts them back each time it draws the page, so this runs after it
+-- the repair buttons first, then Sell junk: right of the guild's repair button, or where that would be without one. The
+-- game puts its own back each time it draws the page, so this runs after it
 local function Row()
-	if not button or not button:IsShown() or not CanMerchantRepair() then return end
+	if not button or not button:IsShown() then return end
 	if MerchantFrame.selectedTab and MerchantFrame.selectedTab ~= 1 then return end
-	local guild = CanGuildBankRepair()
+	local repairs = CanMerchantRepair() and (CanGuildBankRepair() and 3 or 2) or 0
+	-- (as many as there are, in the middle of the panel; 4: the gap between two)
+	local ROW_X = MIDDLE - ((repairs + 1) * STEP - 4) / 2
+	button:SetPoint("BOTTOMLEFT", MerchantFrame, "BOTTOMLEFT", ROW_X + repairs * STEP, ROW_Y)
+	button.head:SetPoint("CENTER", MerchantFrame, "BOTTOMLEFT", ROW_X + repairs * STEP + 15.25, 129)
+	if repairs == 0 then return end
 	for _, b in ipairs({ MerchantRepairItemButton, MerchantRepairAllButton }) do b:SetWidth(32) b:SetHeight(32) end
 	MerchantRepairItemButton:SetPoint("RIGHT", MerchantRepairAllButton, "LEFT", 32 - STEP, 0)
-	MerchantRepairAllButton:SetPoint("BOTTOMRIGHT", MerchantFrame, "BOTTOMLEFT", ROW_X + 2 * STEP + 32, ROW_Y)
+	MerchantRepairAllButton:SetPoint("BOTTOMRIGHT", MerchantFrame, "BOTTOMLEFT", ROW_X + STEP + 32, ROW_Y)
 	MerchantRepairText:ClearAllPoints()
-	MerchantRepairText:SetPoint("CENTER", MerchantFrame, "BOTTOMLEFT", ROW_X + STEP + (guild and 52 or 42), 129)   -- (42: clear of "Sell Junk")
+	MerchantRepairText:SetPoint("CENTER", MerchantFrame, "BOTTOMLEFT", ROW_X + (repairs * STEP - 4) / 2 - (repairs == 2 and 4 or 2), 129)   -- (a little left: clear of "Sell Junk")
 end
 
 local function MakeButton()
 	if button or not MerchantFrame then return end
 	button = CreateFrame("Button", "ShaggyLootJunkButton", MerchantFrame)
 	button:SetWidth(32) button:SetHeight(32)
-	-- first in the row of the repair buttons, which Row() moves to the right for it
-	button:SetPoint("BOTTOMLEFT", MerchantFrame, "BOTTOMLEFT", JUNK_X, ROW_Y)
+	-- (Row() puts it in its place)
+	button:SetPoint("BOTTOMLEFT", MerchantFrame, "BOTTOMLEFT", MIDDLE - 16, ROW_Y)
 	button:SetFrameLevel((MerchantFrame:GetFrameLevel() or 1) + 6)
 	-- the frame of the game's own repair button: its hammer picture, with the hammer covered in the black behind it
 	local frame = button:CreateTexture(nil, "BACKGROUND")
@@ -237,7 +242,7 @@ local function MakeButton()
 	end
 	-- a header like "Repair Items" beside it
 	local head = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	head:SetPoint("CENTER", MerchantFrame, "BOTTOMLEFT", JUNK_X + 17, 129)
+	head:SetPoint("CENTER", MerchantFrame, "BOTTOMLEFT", MIDDLE, 129)
 	head:SetText("Sell Junk")
 	button.head = head
 	button:SetPushedTexture([[Interface\Buttons\UI-Quickslot-Depress]])

@@ -21,22 +21,22 @@ To update, replace the folders with the new ones. Your settings are kept by the 
 | Addon | Version | Opens with | What it is for |
 |---|---|---|---|
 | [ShaggyAccounting](#shaggyaccounting) | 1.40 | `/sacc` | Sales, purchases and gold over time |
-| [ShaggyAlert](#shaggyalert) | 1.12 | `/salert` | Warns you of bad ground and of rare creatures |
+| [ShaggyAlert](#shaggyalert) | 1.13 | `/salert` | Warns you of bad ground and of rare creatures |
 | [ShaggyAuctions](#shaggyauctions) | 1.44 | `/sah` | Auction house: scan, search, sell |
 | [ShaggyBags](#shaggybags) | 1.66 | `/sbags` | All bags in one window |
-| [ShaggyBars](#shaggybars) | 1.130 | `/sbars` | Action bars, orbs, frames, nameplates |
+| [ShaggyBars](#shaggybars) | 1.131 | `/sbars` | Action bars, orbs, frames, nameplates |
 | [ShaggyBuffs](#shaggybuffs) | 1.20 | `/sbuffs` | Class and group buffs |
 | [ShaggyCalendar](#shaggycalendar) | 1.20 | `/scal` | Holidays, lockouts, notes |
-| [ShaggyDisenchant](#shaggydisenchant) | 1.39 | `/sde` | Disenchant, mill and prospect |
+| [ShaggyDisenchant](#shaggydisenchant) | 1.42 | `/sde` | Disenchant, mill and prospect |
 | [ShaggyGames](#shaggygames) | 1.10 | `/sgames` | Board and card games |
-| [ShaggyHub](#shaggyhub) | 1.29 | `/shaggyhub` | One window for all addons |
+| [ShaggyHub](#shaggyhub) | 1.30 | `/shaggyhub` | One window for all addons |
 | [ShaggyJournal](#shaggyjournal) | 1.27 | `/sj` | Collections, reputations, characters |
-| [ShaggyLoot](#shaggyloot) | 1.27 | `/sloot` | Looting, rolls, vendors, junk |
+| [ShaggyLoot](#shaggyloot) | 1.31 | `/sloot` | Looting, rolls, vendors, junk |
 | [ShaggyMacro](#shaggymacro) | 1.45 | `/smacro` | Long macros and sequences |
-| [ShaggyMail](#shaggymail) | 1.26 | `/smail` | A quicker mailbox |
-| [ShaggyMaps](#shaggymaps) | 1.69 | `/smaps` | Quests, places and dungeon maps |
-| [ShaggyMessenger](#shaggymessenger) | 1.132 | `/sme` | Whispers and chat in tabs |
-| [ShaggyOutfits](#shaggyoutfits) | 1.47 | `/soutfit` | Gear sets and looks |
+| [ShaggyMail](#shaggymail) | 1.27 | `/smail` | A quicker mailbox |
+| [ShaggyMaps](#shaggymaps) | 1.70 | `/smaps` | Quests, places and dungeon maps |
+| [ShaggyMessenger](#shaggymessenger) | 1.133 | `/sme` | Whispers and chat in tabs |
+| [ShaggyOutfits](#shaggyoutfits) | 1.48 | `/soutfit` | Gear sets and looks |
 | [ShaggyProfile](#shaggyprofile) | 1.36 | `/sprofile` | Save and load the whole interface |
 | [ShaggyRecipes](#shaggyrecipes) | 1.30 | `/srecipes` | Recipes and levelling professions |
 | [ShaggyStats](#shaggystats) | 1.15 | `/sstats` | Every stat at once |

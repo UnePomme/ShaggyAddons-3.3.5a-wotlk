@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyMaps|cFF00FF00 v1.69|r
+## Title: ShaggyMaps|cFF00FF00 v1.70|r
 ## Notes: Quests with a tracker and an arrow, trainers, flight masters, herbs, ore, fishing pools and gas clouds on the map and minimap, each zone's levels and dungeons, a map of every dungeon and what its bosses drop. /smaps
 ## Author: Shaggy
-## Version: 1.69
+## Version: 1.70
 ## OptionalDeps: !Shaggy_Core, ShaggyTooltips
 ## SavedVariables: ShaggyMapsDB
 

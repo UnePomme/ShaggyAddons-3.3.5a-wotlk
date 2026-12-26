@@ -113,6 +113,40 @@ SL.On("CONFIRM_DISENCHANT_ROLL", Confirm)
 -- ------------------------------------------------------------------------------------------------
 -- the bars
 -- ------------------------------------------------------------------------------------------------
+-- the game's messages of an achievement or a finished dungeon come up in the middle of the lower screen, clear of its own
+-- roll frames but not of these: when they would lie over the bars, they go above them
+local function Box(f)
+	local s = f:GetEffectiveScale()
+	local l, b, w, h = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
+	if l and b then return l * s, b * s, (l + w) * s, (b + h) * s end
+end
+local function Around(list)
+	local l, b, r, t
+	for _, f in ipairs(list) do
+		local l2, b2, r2, t2 = Box(f)
+		if l2 then
+			if l then l, b, r, t = math.min(l, l2), math.min(b, b2), max(r, r2), max(t, t2) else l, b, r, t = l2, b2, r2, t2 end
+		end
+	end
+	return l, b, r, t
+end
+local function Alerts()
+	local rolls, alerts = {}, {}
+	for _, b in ipairs(bars) do if b.rollID then rolls[#rolls + 1] = b end end
+	if #rolls == 0 then return end
+	for _, name in ipairs({ "AchievementAlertFrame1", "AchievementAlertFrame2", "DungeonCompletionAlertFrame1" }) do
+		local f = rawget(_G, name)
+		if f and f:IsShown() then alerts[#alerts + 1] = f end
+	end
+	if #alerts == 0 then return end
+	local l, b, r, t = Around(rolls)
+	local l2, b2, r2, t2 = Around(alerts)
+	if not l or not l2 or l2 >= r or r2 <= l or b2 >= t or t2 <= b then return end
+	-- (they stand on one another: the lowest one takes the others along. The second achievement stands on the first)
+	local base = alerts[1] == rawget(_G, "AchievementAlertFrame2") and AchievementAlertFrame1 or alerts[1]
+	base:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, t / base:GetEffectiveScale() + 8)
+end
+
 local function Layout()
 	local shown = {}
 	for _, b in ipairs(bars) do if b.rollID then shown[#shown + 1] = b end end
@@ -121,6 +155,8 @@ local function Layout()
 		b:ClearAllPoints()
 		b:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, (i - 1) * (H + 4))
 	end
+	-- (the game puts its messages in their own place, and then Alerts() looks at them)
+	if rawget(_G, "AlertFrame_FixAnchors") then AlertFrame_FixAnchors() end
 end
 
 local function Release(bar)
@@ -438,6 +474,7 @@ tinsert(SL.onLogin, function()
 	SL.RollSize()
 	active = SL.DB().rolls and true or false
 	if active then
+		if rawget(_G, "AlertFrame_FixAnchors") then hooksecurefunc("AlertFrame_FixAnchors", Alerts) end
 		-- the game's own roll frames step aside (until the next /reload if the setting is switched off)
 		UIParent:UnregisterEvent("START_LOOT_ROLL")
 	end

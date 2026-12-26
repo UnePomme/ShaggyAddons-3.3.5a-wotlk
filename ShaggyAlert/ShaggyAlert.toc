@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyAlert|cFF00FF00 v1.12|r
+## Title: ShaggyAlert|cFF00FF00 v1.13|r
 ## Notes: A sound (and a flash) the moment you stand in something harmful or take a hit you could have avoided, or a rare creature is near. /salert
 ## Author: Shaggy
-## Version: 1.12
+## Version: 1.13
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyAlertDB
 

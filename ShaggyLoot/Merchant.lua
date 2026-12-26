@@ -4,7 +4,8 @@
 	  - name in its quality colour; red when you cannot use it; grey with "known" for a recipe, mount or pet you
 	    already have; "you carry 12" when you own some; how many the vendor has left when stock is limited;
 	  - the price: gold, honor, arena points and the tokens or items it costs;
-	  - a search box (name), and "Usable" to leave out what you cannot use or already know.
+	  - a search box (a name, or a kind of thing: neck, trinket, shoulder, plate, gem ...), an arrow beside it that lists
+	    the kinds this vendor has, and "Usable" to leave out what you cannot use or already know.
 	Click or right-click: buy one. Shift-click: link it in chat, or (with nothing to link to) pick how many.
 	Alt-click: buy a full stack. A purchase paid in honor, points or tokens asks first.
 	The buyback tab, repairs and the rest of the window are the game's own.
@@ -148,20 +149,115 @@ local function Buy(index, count)
 	end
 end
 
+-- ------------------------------------------------------------------------------------------------
+-- kinds: the slot something is worn in, or for the rest what the game files it under (Gem, Recipe ...)
+-- ------------------------------------------------------------------------------------------------
+-- in the order of the list, head to foot; with other words people type for the same slot
+local SLOTS = {
+	{ "INVTYPE_HEAD", "helm helmet" }, { "INVTYPE_NECK", "necklace amulet pendant" }, { "INVTYPE_SHOULDER", "shoulders" },
+	{ "INVTYPE_CLOAK", "cloak cape" }, { "INVTYPE_CHEST", "robe" }, { "INVTYPE_BODY" }, { "INVTYPE_TABARD" },
+	{ "INVTYPE_WRIST", "bracers bracer wrists" }, { "INVTYPE_HAND", "gloves glove hand" }, { "INVTYPE_WAIST", "belt" },
+	{ "INVTYPE_LEGS", "pants leg" }, { "INVTYPE_FEET", "boots foot" }, { "INVTYPE_FINGER", "ring rings" },
+	{ "INVTYPE_TRINKET", "trinkets" }, { "INVTYPE_WEAPON", "weapon weapons" }, { "INVTYPE_WEAPONMAINHAND", "weapon weapons" },
+	{ "INVTYPE_WEAPONOFFHAND", "weapon weapons" }, { "INVTYPE_2HWEAPON", "weapon weapons" }, { "INVTYPE_SHIELD", "shield shields" },
+	{ "INVTYPE_HOLDABLE", "offhand" }, { "INVTYPE_RANGED", "weapon weapons" }, { "INVTYPE_THROWN", "weapon weapons" },
+	{ "INVTYPE_RELIC", "relics" }, { "INVTYPE_AMMO" }, { "INVTYPE_BAG", "bags" },
+}
+-- the same slot under another name in the game's data
+local SAME = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED", INVTYPE_QUIVER = "INVTYPE_BAG" }
+local slotAt = {}
+for i, s in ipairs(SLOTS) do slotAt[s[1]] = i end
+-- the tokens traded for a tier piece have no slot of their own: it is read from the name ("Gloves of the Lost Conqueror")
+local TOKEN = {
+	Helm = "INVTYPE_HEAD", Crown = "INVTYPE_HEAD", Pauldrons = "INVTYPE_SHOULDER", Spaulders = "INVTYPE_SHOULDER", Mantle = "INVTYPE_SHOULDER",
+	Chestguard = "INVTYPE_CHEST", Breastplate = "INVTYPE_CHEST", Bracers = "INVTYPE_WRIST", Gloves = "INVTYPE_HAND", Gauntlets = "INVTYPE_HAND",
+	Belt = "INVTYPE_WAIST", Leggings = "INVTYPE_LEGS", Legplates = "INVTYPE_LEGS", Boots = "INVTYPE_FEET",
+}
+
+-- what an item is: its kind (the word in the list), where that comes in the list, and every word it can be found by
+-- (" neck necklace amulet ..."). nil while the game has not loaded the item yet.
+local kinds = {}
+local function Kind(index)
+	local link = GetMerchantItemLink(index)
+	if not link then return nil end
+	local k = kinds[link]
+	if k then return k end
+	local name, _, _, _, _, itype, subtype, _, loc = GetItemInfo(link)
+	if not name then return nil end
+	loc = SAME[loc] or loc
+	if not slotAt[loc or ""] then
+		local first = name:match("^(%a+) of the %a+ %a+$")
+		loc = first and TOKEN[first]
+	end
+	local slot = loc and slotAt[loc]
+	k = {}
+	k.label = slot and _G[loc] or itype or "Other"
+	k.at = slot or 100
+	k.words = " " .. (k.label .. " " .. (slot and SLOTS[slot][2] or "") .. " " .. (itype or "") .. " " .. (subtype or "")):lower()
+	kinds[link] = k
+	return k
+end
+-- does one of its words begin with this?
+local function IsKind(k, q) return k and k.words:find(" " .. q, 1, true) and true or false end
+
+local function Allowed(i, isUsable)
+	return not SL.DB().usableOnly or (isUsable and not Known(i, GetMerchantItemLink(i)))
+end
+
+local waiting = false       -- something here is not loaded yet, so its kind is not known
 local function Build()
 	wipe(list)
-	local db = SL.DB()
-	local q = query:lower()
+	waiting = false
+	local q = query:lower():gsub("^%s+", ""):gsub("%s+$", "")
+	-- the whole name of a kind ("Neck", or "ring" for Finger): only those, not every name with that word in it
+	local exact
+	for i = 1, GetMerchantNumItems() do
+		local k = Kind(i)
+		if not k then waiting = true
+		elseif q ~= "" and not exact then
+			if k.label:lower() == q then exact = k.label
+			elseif k.at < 100 and SLOTS[k.at][2] and (" " .. SLOTS[k.at][2] .. " "):find(" " .. q .. " ", 1, true) then exact = q end
+		end
+	end
 	for i = 1, GetMerchantNumItems() do
 		local name, _, _, _, _, isUsable = GetMerchantItemInfo(i)
 		if name then
-			local ok = q == "" or name:lower():find(q, 1, true)
-			if ok and db.usableOnly then
-				ok = isUsable and not Known(i, GetMerchantItemLink(i))
-			end
-			if ok then list[#list + 1] = i end
+			local k = Kind(i)
+			local ok
+			if q == "" then ok = true
+			elseif exact == q then ok = k and k.at < 100 and (" " .. (SLOTS[k.at][2] or "") .. " "):find(" " .. q .. " ", 1, true)
+			elseif exact then ok = k and k.label == exact
+			else ok = name:lower():find(q, 1, true) or IsKind(k, q) end
+			if ok and Allowed(i, isUsable) then list[#list + 1] = i end
 		end
 	end
+end
+
+-- the list behind the arrow: the kinds this vendor has, with how many of each
+local menu
+local function KindMenu(anchor)
+	local by, order, all = {}, {}, 0
+	for i = 1, GetMerchantNumItems() do
+		local name, _, _, _, _, isUsable = GetMerchantItemInfo(i)
+		local k = name and Kind(i)
+		if name and Allowed(i, isUsable) then
+			all = all + 1
+			if k then
+				local e = by[k.label]
+				if not e then e = { label = k.label, at = k.at, n = 0 } by[k.label] = e order[#order + 1] = e end
+				e.n = e.n + 1
+			end
+		end
+	end
+	table.sort(order, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.label < b.label end)
+	local now = query:lower()
+	local function Pick(text) search:SetText(text) search:ClearFocus() end
+	local items = { { text = "Everything (" .. all .. ")", checked = now == "", func = function() Pick("") end } }
+	for _, e in ipairs(order) do
+		items[#items + 1] = { text = e.label .. " (" .. e.n .. ")", checked = now == e.label:lower(), func = function() Pick(e.label) end }
+	end
+	menu = menu or CreateFrame("Frame", "ShaggyLootMerchantMenu", holder, "UIDropDownMenuTemplate")
+	EasyMenu(items, menu, anchor, 0, 0, "MENU")
 end
 
 local function Update()
@@ -284,6 +380,15 @@ local function Create()
 		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		rows[i] = r
 	end
+	-- goods the game had not loaded yet when the window opened: looked at again, for a few seconds
+	holder:SetScript("OnShow", function(self) self.t, self.tries = 0, 0 end)
+	holder:SetScript("OnUpdate", function(self, e)
+		if not waiting or (self.tries or 0) >= 12 then return end
+		self.t = (self.t or 0) + e
+		if self.t < 0.5 then return end
+		self.t, self.tries = 0, (self.tries or 0) + 1
+		Refresh()
+	end)
 	holder:EnableMouseWheel(true)
 	holder:SetScript("OnMouseWheel", function(self, delta)
 		local bar = _G["ShaggyLootMerchantScrollScrollBar"]
@@ -292,7 +397,7 @@ local function Create()
 
 	search = CreateFrame("EditBox", "ShaggyLootMerchantSearch", holder, "InputBoxTemplate")
 	-- (clear of the portrait on the left: the word "Search" starts to the right of it)
-	search:SetWidth(130) search:SetHeight(18)
+	search:SetWidth(112) search:SetHeight(18)
 	search:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 100, 6)
 	search:SetAutoFocus(false)
 	search:SetMaxLetters(40)
@@ -308,9 +413,23 @@ local function Create()
 	local sl = holder:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	sl:SetPoint("RIGHT", search, "LEFT", -8, 0)
 	sl:SetText("Search")
+	local pick = CreateFrame("Button", "ShaggyLootMerchantKinds", holder)
+	pick:SetWidth(22) pick:SetHeight(22)
+	pick:SetPoint("LEFT", search, "RIGHT", 0, 0)
+	pick:SetNormalTexture([[Interface\ChatFrame\UI-ChatIcon-ScrollDown-Up]])
+	pick:SetPushedTexture([[Interface\ChatFrame\UI-ChatIcon-ScrollDown-Down]])
+	pick:SetHighlightTexture([[Interface\Buttons\UI-Common-MouseHilight]], "ADD")
+	pick:SetScript("OnClick", function(self) GameTooltip:Hide() KindMenu(self) end)
+	pick:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Kinds")
+		GameTooltip:AddLine("Pick what to show: neck, trinket, shoulder ... You can also type it in the box.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	pick:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	usable = CreateFrame("CheckButton", "ShaggyLootMerchantUsable", holder, "UICheckButtonTemplate")
 	usable:SetWidth(22) usable:SetHeight(22)
-	usable:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	usable:SetPoint("LEFT", pick, "RIGHT", 6, 0)
 	usable.label = usable:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	usable.label:SetPoint("LEFT", usable, "RIGHT", 0, 1)
 	usable.label:SetText("Usable")
@@ -349,6 +468,7 @@ tinsert(SL.onLogin, function()
 		query = ""
 		if search then search:SetText("") end
 		if scroll then FauxScrollFrame_SetOffset(scroll, 0) end
+		if holder then holder.tries = 0 end
 		Sync()
 	end)
 	SL.On("MERCHANT_UPDATE", Sync)

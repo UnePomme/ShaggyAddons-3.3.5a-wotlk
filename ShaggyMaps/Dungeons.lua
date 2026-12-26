@@ -10,6 +10,8 @@
 local SM = ShaggyMaps
 local D = SM.data
 local panel, button, viewer
+local here = CreateFrame("Frame")      -- waits a moment after the map was opened inside a dungeon
+here:Hide()
 local PICTURES = [[Interface\AddOns\ShaggyMaps\maps\]]
 
 local L = rawget(_G, "ShaggyMapsLoot") or { items = {}, drops = {}, legend = {}, pages = {} }
@@ -306,7 +308,8 @@ function SM.HasMap(map)
 	return d and (d[5] or (SM.pictures and SM.pictures[map])) and true or false
 end
 
-function SM.ShowDungeon(map)
+-- inside: you are in it, and the map (if the game has one) shows it already, on your floor
+function SM.ShowDungeon(map, inside)
 	local d = D.dungeons[map]
 	if not d then return false end
 	local pages = SM.pictures and SM.pictures[map]
@@ -315,11 +318,14 @@ function SM.ShowDungeon(map)
 		return false
 	end
 	if rawget(_G, "WorldMapFrame") and not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+	here:Hide()
 	if panel then panel:Hide() end
 	local v = Viewer()
+	-- (the part that was looked at last in the same dungeon)
+	local page = inside and v.map == map and v.page or 1
 	v:Hide()
 	v.map, v.game, v.pages = map, d[5] or nil, (not d[5]) and pages or {}
-	if d[5] then SetMapByID(d[5]) end
+	if d[5] and not inside then SetMapByID(d[5]) end
 	v.title:SetText(d[1])
 	v.levels:SetText((d[4] and "Raid" or "Dungeon") .. ((SM.Levels(d[2], d[3]) and ("  " .. SM.Levels(d[2], d[3]))) or ""))
 	-- its own map (Northrend): only the column of bosses, and the map stays in use beside it
@@ -328,8 +334,35 @@ function SM.ShowDungeon(map)
 	v:Show()
 	local side = WorldMapDetailFrame:GetHeight() - 8
 	v.picture:SetWidth(side) v.picture:SetHeight(side)
-	Page(1)
+	Page(page)
 	return true
+end
+
+-- ---- the map opened inside a dungeon: that dungeon's page ------------------------------------------
+local byName
+local function DungeonHere()
+	local _, kind = IsInInstance()
+	if kind ~= "party" and kind ~= "raid" then return nil end
+	if not byName then
+		byName = {}
+		for map, d in pairs(D.dungeons) do byName[d[1]] = map end
+	end
+	return byName[GetInstanceInfo() or ""]
+end
+-- which map is up, to tell whether something else was looked for in the meantime
+local function Up() return (GetCurrentMapAreaID() or 0) .. ":" .. (GetCurrentMapContinent() or 0) .. ":" .. (GetCurrentMapZone() or 0) end
+here:SetScript("OnUpdate", function(self)
+	self:Hide()
+	local map = DungeonHere()
+	if not map or not SM.HasMap(map) or not WorldMapFrame:IsShown() or Up() ~= self.up then return end
+	local own = D.dungeons[map][5]
+	if own and GetCurrentMapAreaID() - 1 ~= own then return end
+	SM.ShowDungeon(map, true)
+end)
+local function Opened()
+	if not SM.DB().inDungeon or not DungeonHere() then return end
+	here.up = Up()
+	here:Show()
 end
 
 local WHERE = { "Classic", "Outland", "Northrend" }
@@ -414,6 +447,7 @@ end
 function SM.ToggleDungeons()
 	if not rawget(_G, "WorldMapFrame") then return end
 	if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+	here:Hide()
 	Create()
 	if not panel then return end
 	if panel:IsShown() then panel:Hide() else panel:Show() end
@@ -425,7 +459,9 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
 	if not rawget(_G, "WorldMapFrame") or button then return end
 	-- (the map closed: the list of dungeons and a dungeon's picture close with it, and are not there when it opens again)
+	WorldMapFrame:HookScript("OnShow", Opened)
 	WorldMapFrame:HookScript("OnHide", function()
+		here:Hide()
 		if panel then panel:Hide() end
 		if viewer then viewer:Hide() end
 	end)

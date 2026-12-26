@@ -925,6 +925,14 @@ local function Create()
 		local text = self:GetText()
 		SME.Typing(selected, text ~= "" and text:sub(1, 1) ~= "/")
 	end)
+	-- (the letter of the key that opened the window is not typed: see SME.Reply)
+	box:SetScript("OnChar", function(self)
+		local was = self.before
+		if not was then return end
+		self.before = nil
+		self:SetText(was)
+		if was == "" and selected then SME.Typing(selected, false) end
+	end)
 	box:SetScript("OnTabPressed", function()
 		if view ~= "WHISPERS" then
 			-- in a chat tab: on to the next tab
@@ -1208,6 +1216,23 @@ function SME.Open(name, focus)
 	if focus and box:IsShown() then box:SetFocus() end
 end
 
+-- Opened with a key (R): the cursor goes into the box while the key is still being handled, so the game types its
+-- letter there too. That letter is taken out again; what was in the box stays. Only for the next two frames: what you
+-- type yourself is left alone.
+local keyGone = CreateFrame("Frame")
+keyGone:Hide()
+keyGone:SetScript("OnUpdate", function(self)
+	self.frames = self.frames + 1
+	if self.frames > 2 then self:Hide() if box then box.before = nil end end
+end)
+function SME.Reply(name)
+	SME.Open(name, true)
+	if not box:IsShown() then return end
+	box.before = box:GetText() or ""
+	keyGone.frames = 0
+	keyGone:Show()
+end
+
 function ShaggyMessenger_Toggle()
 	if not frame then Create() end
 	if frame:IsShown() then frame:Hide() else frame:Show() end
@@ -1254,7 +1279,7 @@ tinsert(SME.onLogin, function()
 	local origReply, origTell = ChatFrame_ReplyTell, ChatFrame_SendTell
 	function ChatFrame_ReplyTell(chatFrame, ...)
 		if SME.messengerOn and SME.DB().takeReply and SME.lastFrom then
-			SME.Open(SME.lastFrom, true)
+			SME.Reply(SME.lastFrom)
 		else
 			return origReply(chatFrame, ...)
 		end

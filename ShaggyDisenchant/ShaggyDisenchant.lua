@@ -223,6 +223,7 @@ end
 -- the window
 -- ------------------------------------------------------------------------------------------------
 local frame, button, rows, scroll
+local MakeRow             -- makes a line of the list, the first time there is room for it
 local lastCast            -- the item the button is set to now
 local castItem            -- the item the last click worked on (for the game's error messages)
 
@@ -241,13 +242,14 @@ end
 
 -- its text: a tenth larger than on the other buttons, and in the middle of the button (the look's letters sit low in
 -- their line, so the line goes up a little)
-local function ButtonText()
-	local fs = button:GetFontString()
+local function ButtonText(b)
+	b = b or button
+	local fs = b:GetFontString()
 	if not fs then return end
 	local file, _, flags = fs:GetFont()
 	if SD.skin and file then fs:SetFont(file, 17.6, flags) end
 	fs:ClearAllPoints()
-	fs:SetPoint("CENTER", button, "CENTER", 0, SD.skin and 2 or 0)
+	fs:SetPoint("CENTER", b, "CENTER", 0, SD.skin and 2 or 0)
 end
 
 -- the secure button: parented to UIParent (not to the window), so the window stays a plain frame that
@@ -282,8 +284,8 @@ local function Refresh()
 	if not frame or not frame:IsShown() then return end
 	local offset = FauxScrollFrame_GetOffset(scroll)
 	local t = Target()
-	for i = 1, #rows do
-		local r = rows[i]
+	for i = 1, math.max(ROWS, #rows) do
+		local r = rows[i] or MakeRow(i)
 		local e = i <= ROWS and list[i + offset] or nil
 		r.entry = e
 		if e then
@@ -454,10 +456,12 @@ local function SkipMenu(_, level)
 	end
 end
 
--- as many lines as fit in the window
+-- as many lines as fit in the window. (The game may also call this over and over while the window is only moved: the
+-- list is drawn again only when there is room for more lines, or fewer)
 local function Fit()
-	ROWS = math.max(1, math.min(MAX_ROWS, math.floor((frame:GetHeight() - REST) / ROW_H + 0.01)))
-	if frame.combat then frame.combat:SetWidth(frame:GetWidth() - 20) end
+	local n = math.max(1, math.min(MAX_ROWS, math.floor((frame:GetHeight() - REST) / ROW_H + 0.01)))
+	if n == ROWS then return end
+	ROWS = n
 	Refresh()
 end
 
@@ -468,7 +472,7 @@ local function Create()
 	frame:SetResizable(true)
 	frame:SetMinResize(MIN_WIDTH, MIN_ROWS * ROW_H + REST)
 	frame:SetMaxResize(MAX_WIDTH, MAX_ROWS * ROW_H + REST)
-	frame:SetPoint("RIGHT", UIParent, "RIGHT", -260, 60)
+	if DB().x and DB().y then frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", DB().x, DB().y) else frame:SetPoint("RIGHT", UIParent, "RIGHT", -260, 60) end
 	frame:SetFrameStrata("HIGH")
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
@@ -477,8 +481,65 @@ local function Create()
 	frame:SetMovable(true)
 	frame:RegisterForDrag("LeftButton")
 	-- not moved in combat: the secure button is anchored to the window
-	frame:SetScript("OnDragStart", function(self) if not InCombatLockdown() then self:StartMoving() end end)
-	frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	-- Moved from here, once for each picture on the screen. (The game's own way moves it with every word from the mouse, many
+	-- times as often, and lays out all that is on it, and the secure button that stands on it, each time.) While it
+	-- moves, a picture of the button (a plain one, part of the window) is in its place
+	local double = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	double:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+	double:SetWidth(150) double:SetHeight(24)
+	double:EnableMouse(false)
+	double:SetText("Disenchant")
+	double:Hide()
+	Skinnable("button", double)
+	local drag = CreateFrame("Frame")
+	drag:Hide()
+	local function Drop(fight)
+		if not frame.moving then return end
+		frame.moving = nil
+		drag:Hide()
+		double:Hide()
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if left and top then DB().x, DB().y = math.floor(left + 0.5), math.floor(top + 0.5) end
+		if InCombatLockdown() then return end
+		button:ClearAllPoints()
+		button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+		if frame:IsShown() and fight ~= true then button:Show() end
+	end
+	drag:SetScript("OnUpdate", function(self)
+		if not IsMouseButtonDown("LeftButton") then Drop() return end
+		local x, y = GetCursorPosition()
+		if x == self.x and y == self.y then return end
+		self.x, self.y = x, y
+		local s = frame:GetEffectiveScale()
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", self.left + (x - self.fromX) / s, self.top + (y - self.fromY) / s)
+	end)
+	-- (the last moment before a fight in which the button may be put back)
+	drag:RegisterEvent("PLAYER_REGEN_DISABLED")
+	drag:SetScript("OnEvent", function() Drop(true) end)
+	frame.Drop = Drop
+	frame:SetScript("OnDragStart", function(self)
+		local left, top = self:GetLeft(), self:GetTop()
+		if InCombatLockdown() or not left or not top then return end
+		self.moving = true
+		drag.left, drag.top = left, top
+		drag.fromX, drag.fromY = GetCursorPosition()
+		drag.x, drag.y = drag.fromX, drag.fromY
+		if button:IsShown() then
+			-- (the window is drawn bigger than the button on it: this one as big as the button)
+			double:SetScale(button:GetEffectiveScale() / frame:GetEffectiveScale())
+			double:SetWidth(button:GetWidth()) double:SetHeight(button:GetHeight())
+			double:SetText(lastCast and lastCast.action or "Disenchant")
+			if lastCast then double:Enable() else double:Disable() end
+			ButtonText(double)
+			double:Show()
+		end
+		button:Hide()
+		button:ClearAllPoints()
+		button:SetPoint("CENTER", UIParent, "CENTER")
+		drag:Show()
+	end)
+	frame:SetScript("OnDragStop", Drop)
 	frame:Hide()
 	tinsert(UISpecialFrames, "ShaggyDisenchantFrame")
 
@@ -501,11 +562,12 @@ local function Create()
 	end)
 
 	rows = {}
-	for i = 1, MAX_ROWS do
+	-- (only as many as are seen: every one more is work for the game when the window moves)
+	MakeRow = function(i)
 		local r = CreateFrame("Button", nil, box)
 		r:SetHeight(ROW_H)
 		r:SetPoint("TOPLEFT", 6, -4 - (i - 1) * ROW_H)
-		r:SetPoint("RIGHT", box, "RIGHT", -26, 0)
+		r:SetPoint("TOPRIGHT", -26, -4 - (i - 1) * ROW_H)
 		r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		r.sel = r:CreateTexture(nil, "BACKGROUND")
 		r.sel:SetAllPoints()
@@ -550,6 +612,7 @@ local function Create()
 		end)
 		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		rows[i] = r
+		return r
 	end
 
 	frame.empty = Skinnable("text", box:CreateFontString(nil, "ARTWORK", "GameFontDisable"), 14)
@@ -594,7 +657,8 @@ local function Create()
 	auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	frame.combat = Skinnable("text", frame:CreateFontString(nil, "OVERLAY", "GameFontRed"), 13)
-	frame.combat:SetPoint("BOTTOM", 0, 78)
+	frame.combat:SetPoint("BOTTOMLEFT", 10, 78)
+	frame.combat:SetPoint("BOTTOMRIGHT", -10, 78)
 	frame.combat:SetText("In combat: the button comes back when combat ends.")
 
 	-- the action button
@@ -631,10 +695,15 @@ local function Create()
 		end
 		return false
 	end
-	follow:SetScript("OnUpdate", function()
-		if InCombatLockdown() then return end          -- (the button is away in a fight)
+	local wait = 0
+	follow:SetScript("OnUpdate", function(_, s)
+		if InCombatLockdown() or frame.moving then return end          -- (the button is away in a fight, and while the window moves)
 		local level = (frame:GetFrameLevel() or 1) + 1
 		if button:GetFrameLevel() ~= level then button:SetFrameLevel(level) end
+		-- (what lies over it is looked at ten times a second)
+		wait = wait + s
+		if wait < 0.1 then return end
+		wait = 0
 		if Covered() then
 			if button:IsShown() then button:Hide() end
 		elseif not button:IsShown() then button:Show() end
@@ -725,6 +794,7 @@ local function Create()
 		Update()
 	end)
 	frame:SetScript("OnHide", function()
+		frame.Drop()
 		if not InCombatLockdown() then button:Hide() end
 		selected = nil
 	end)

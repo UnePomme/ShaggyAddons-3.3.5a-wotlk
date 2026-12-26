@@ -41,6 +41,20 @@ local function AskName(question, was, done)
 	local pop = StaticPopup_Show("SHAGGYOUTFITS_NAME", question)
 	if pop then pop.data = { was = was, done = done } pop.editBox:SetText(was or "") pop.editBox:HighlightText() end
 end
+SO.AskName = AskName
+
+-- yes or no, before a look is replaced or deleted
+StaticPopupDialogs["SHAGGYOUTFITS_SURE"] = {
+	text = "%s", button1 = YES or "Yes", button2 = NO or "No", timeout = 0, whileDead = 1, hideOnEscape = 1,
+	OnAccept = function(self) if self.data then self.data() end end,
+}
+function SO.AskSure(question, done)
+	local pop = StaticPopup_Show("SHAGGYOUTFITS_SURE", question)
+	if pop then pop.data = done end
+end
+function SO.AskDeleteLook(name)
+	SO.AskSure(("Delete the look \"%s\"?"):format(name), function() SO.DeleteLook(name) SO.Refresh() end)
+end
 
 StaticPopupDialogs["SHAGGYOUTFITS_DELETE"] = {
 	text = "Delete the outfit \"%s\"?", button1 = YES or "Yes", button2 = NO or "No", timeout = 0, whileDead = 1, hideOnEscape = 1,
@@ -82,32 +96,34 @@ local function LookMenu(owner, look)
 		{ text = "Rename", notCheckable = true, func = function()
 			AskName("Another name for \"" .. look.name .. "\":", look.name, function(name) Say(SO.RenameLook(look.name, name)) SO.Refresh() end)
 		end },
-		{ text = "Delete", notCheckable = true, func = function() SO.DeleteLook(look.name) SO.Refresh() end },
+		{ text = "Delete", notCheckable = true, func = function() SO.AskDeleteLook(look.name) end },
 		{ text = CANCEL or "Cancel", notCheckable = true },
 	}, menu, "cursor", 0, 0, "MENU")
 end
 
-local function SetTip(self)
-	if self.look then
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(self.look.name .. " |cffcc99ff(Transmog)|r")
-		for _, part in ipairs(SO.PARTS) do
-			local id = self.look.items[part]
-			if id then
-				local name, _, quality = GetItemInfo(id)
-				local r, g, b = 1, 1, 1
-				if quality and GetItemQualityColor then r, g, b = GetItemQualityColor(quality) end
-				GameTooltip:AddDoubleLine(SO.PART_NAME[part], name or ("item " .. id), 0.7, 0.7, 0.7, r, g, b)
-			end
+-- a saved look: its pieces and what it costs. hint: what a click does here
+function SO.LookTip(self, hint)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(self.look.name .. " |cffcc99ff(Transmog)|r")
+	for _, part in ipairs(SO.PARTS) do
+		local id = self.look.items[part]
+		if id then
+			local name, _, quality = GetItemInfo(id)
+			local r, g, b = 1, 1, 1
+			if quality and GetItemQualityColor then r, g, b = GetItemQualityColor(quality) end
+			GameTooltip:AddDoubleLine(SO.PART_NAME[part], name or ("item " .. id), 0.7, 0.7, 0.7, r, g, b)
 		end
-		if SO.Pricing() then
-			local total, bare = SO.LookCost(self.look.items)
-			GameTooltip:AddDoubleLine("Transmog cost", SO.Coins(total) .. (bare > 0 and (" (%d with nothing worn)"):format(bare) or ""), 1, 0.82, 0, 1, 1, 1)
-		end
-		GameTooltip:AddLine("Right-click: try it on, open it in Looks, rename, delete.", 0.6, 0.6, 0.6)
-		GameTooltip:Show()
-		return
 	end
+	if SO.Pricing() then
+		local total, bare = SO.LookCost(self.look.items)
+		GameTooltip:AddDoubleLine("Transmog cost", SO.Coins(total) .. (bare > 0 and (" (%d with nothing worn)"):format(bare) or ""), 1, 0.82, 0, 1, 1, 1)
+	end
+	GameTooltip:AddLine(hint, 0.6, 0.6, 0.6)
+	GameTooltip:Show()
+end
+
+local function SetTip(self)
+	if self.look then SO.LookTip(self, "Right-click: try it on, open it in Looks, rename, delete.") return end
 	local set = self.set
 	if not set then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -132,11 +148,12 @@ local function Paint(sets)
 	if not win or not win:IsShown() then return end
 	local c, db = SO.Char(), SO.DB()
 	local looks = SO.Looks()
-	local n = #sets + #looks
+	-- (as many lines as fit on a screen: every saved look is behind "Load" in the Looks window)
+	local n = math.max(#sets, math.min(#sets + #looks, 14))
 	win:SetHeight(48 + math.max(4, n) * ROW_H + LOW_H)
 	for i, row in ipairs(rows) do
 		local set = sets[i]
-		local look = (not set) and looks[i - #sets] or nil
+		local look = (not set and i <= n) and looks[i - #sets] or nil
 		row.set, row.look = set, look
 		if look then
 			-- a transmog set: its picture is its chest piece (or the first piece it has)
@@ -208,7 +225,7 @@ local function Create()
 	local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 0, 0)
 
-	for i = 1, SO.MAX + SO.LOOK_MAX do
+	for i = 1, math.max(SO.MAX, 14) do
 		local row = CreateFrame("Button", nil, win)
 		row:SetHeight(ROW_H - 2)
 		row:SetPoint("TOPLEFT", 12, -44 - (i - 1) * ROW_H)

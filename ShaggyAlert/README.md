@@ -1,4 +1,4 @@
-# ShaggyAlert 1.12
+# ShaggyAlert 1.13
 
 A sound the moment something on the ground is hurting you, so that you step out before you have read what it is.
 For World of Warcraft 3.3.5a (English game client: spells are matched by their English names).
@@ -11,6 +11,8 @@ For World of Warcraft 3.3.5a (English game client: spells are matched by their E
 - **Avoidable**: you were hit by something you could have stepped away from. A falling note.
 
 Each alert also names the spell in the middle of the screen.
+
+With the game's sound effects switched off (Ctrl+S) the alerts are silent too; the words and the flash still show.
 
 ## Rare creatures
 

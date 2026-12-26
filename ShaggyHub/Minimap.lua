@@ -32,8 +32,11 @@ local db
 
 local function DB()
 	ShaggyHubDB = type(ShaggyHubDB) == "table" and ShaggyHubDB or {}
-	ShaggyHubDB.minimap = type(ShaggyHubDB.minimap) == "table" and ShaggyHubDB.minimap or { angle = 140, collect = false }
-	return ShaggyHubDB.minimap
+	ShaggyHubDB.minimap = type(ShaggyHubDB.minimap) == "table" and ShaggyHubDB.minimap or { angle = 140 }
+	local m = ShaggyHubDB.minimap
+	-- (tucked away unless they were put back by hand; it was the other way round before 1.30, so what that saved does not count)
+	if not m.chosen then m.collect = true end
+	return m
 end
 
 local function Squash(s) return ((s or ""):lower():gsub("[^%a%d]", "")) end   -- one value
@@ -476,7 +479,7 @@ list:SetScript("OnShow", function() away = 0 end)
 if ShaggySkin and ShaggySkin.Menu then ShaggySkin.Menu(list) end
 
 local function Collect(on)
-	db.collect = on
+	db.collect, db.chosen = on, true
 	Scan()
 	DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyHub|r: minimap buttons " .. (db.collect and "tucked away." or "back on the minimap."))
 end
@@ -505,14 +508,19 @@ ev:SetScript("OnEvent", function()
 	Place()
 	Scan()
 	local t, n = 0, 0
-	ev:SetScript("OnUpdate", function(self, elapsed)
+	local function Look(self, elapsed)
 		t = t + elapsed
 		if t > 3 then
 			t = 0 n = n + 1
 			Scan()
 			if n >= 4 then self:SetScript("OnUpdate", nil) end
 		end
-	end)
+	end
+	ev:SetScript("OnUpdate", Look)
+	-- an addon that is loaded later on can bring a button too: look once more, a moment after it
+	ev:UnregisterEvent("PLAYER_LOGIN")
+	ev:RegisterEvent("ADDON_LOADED")
+	ev:SetScript("OnEvent", function(self) t, n = 2, math.min(n, 3) self:SetScript("OnUpdate", Look) end)
 end)
 
 if not SlashCmdList["SHAGGYMINIMAP"] then

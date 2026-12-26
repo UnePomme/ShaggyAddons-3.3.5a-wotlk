@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyMail|cFF00FF00 v1.26|r
+## Title: ShaggyMail|cFF00FF00 v1.27|r
 ## Notes: Open All with filters, ticks to open or return, quick clicks, address book. /smail
 ## Author: Shaggy
-## Version: 1.26
+## Version: 1.27
 ## SavedVariables: ShaggyMailDB
 
 skin\ShaggySkin.lua

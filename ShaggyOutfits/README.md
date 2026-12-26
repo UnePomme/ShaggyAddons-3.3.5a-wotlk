@@ -1,4 +1,4 @@
-# ShaggyOutfits 1.47
+# ShaggyOutfits 1.48
 
 Sets of gear to change into with one click, and by themselves. For World of Warcraft 3.3.5a.
 
@@ -29,8 +29,13 @@ by where it is worn and what it is made of. Things that look the same are one lo
 
 - The grid shows your character in each look. Click one to put it into the look you are putting together, at the
   left; click it again to take it out. Ctrl-click: the game's dressing room. Shift-click: into chat.
-- "Save" keeps the look as a transmog set. It is listed with your outfits, with (Transmog) after its name.
-  Right-click it there: try it on (the dressing room), open it in Looks again, rename, delete.
+- "Save" keeps what the model at the left has on, under a name; with "My gear" on, that is your own gear with the
+  look over it. (It keeps the things you wear: the game does not tell an addon which look the transmogrifier has put
+  over them.) Up to 40 looks for each character.
+- "Load" fills the grid with your saved looks, each on your character. Click one to have it at the left again;
+  right-click it: load, dressing room, rename, delete. "Back" returns to all looks.
+- Saved looks are listed with your outfits too, with (Transmog) after the name. Right-click one there: try it on (the
+  dressing room), open it in Looks again, rename, delete.
 - With ShaggyTooltips, a look you have not collected yet is marked "new"; "Collected" and "Not collected" keep the
   grid to the one or the other.
 - The row of colours finds looks of one colour (click it again for every colour). A look's colours come from its

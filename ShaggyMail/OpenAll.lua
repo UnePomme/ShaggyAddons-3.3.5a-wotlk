@@ -373,12 +373,14 @@ end)
 -- the mail icon at the minimap: the game leaves it up after the last mail was opened, until the next mail check.
 -- With nothing unread left in the mailbox (and no more waiting), it goes; new mail brings it back.
 --
--- After a reload the server says "you have mail" once more, although the mailbox was left with nothing unread: the
--- icon comes back for mail that is not there. So it is remembered (for each character) that the mailbox was left
--- clean; a reload straight after keeps the icon away. Mail that really arrives is told apart by when it is
+-- The server keeps counting a mail that was emptied and removed without being read, until the mailbox is opened the next
+-- time. The game asks for that count after every loading screen (a reload, a portal, the way into a dungeon) and when the
+-- mailbox closes: the icon comes back for mail that is not there. So it is remembered (for each character) that the
+-- mailbox was left clean, and then the icon is kept away at those moments. Mail that really arrives is told apart by when it is
 -- announced: in play, not in the first seconds after the loading screen.
 local SETTLE = 10        -- seconds after the loading screen in which the server's word is the old one
-local enteredAt, ghost = nil, false
+local AFTER = 3          -- and after the mailbox was closed
+local enteredAt, closedAt, ghost, before = nil, nil, false, false
 
 local function Clean(set)
 	local db = SM.DB()
@@ -387,6 +389,8 @@ local function Clean(set)
 	if set ~= nil then db.clean[key] = set and true or nil end
 	return db.clean, key
 end
+
+local function WasClean() local t, key = Clean() return t[key] end
 
 function SM.MailIcon()
 	if not MiniMapMailFrame then return end
@@ -426,12 +430,18 @@ SM.On("PLAYER_ENTERING_WORLD", function()
 	local at = type(db.cleanAt) == "table" and db.cleanAt[key]
 	if type(db.cleanAt) == "table" then db.cleanAt[key] = nil end
 	enteredAt = GetTime()
-	ghost = (t[key] and at and time() - at < 60) and true or false
+	-- (the first time: only a reload. After that no login lies between, and it is the same count as before)
+	ghost = t[key] and (before or (at and time() - at < 60)) and true or false
+	before = true
 	if ghost then watch.t = 0 watch:Show() end
 end)
 SM.On("UPDATE_PENDING_MAIL", function()
 	if not (HasNewMail and HasNewMail()) then return end
 	if ghost and enteredAt and GetTime() - enteredAt <= SETTLE then
+		if MiniMapMailFrame then MiniMapMailFrame:Hide() end
+		return
+	end
+	if not SM.open and closedAt and GetTime() - closedAt <= AFTER and WasClean() then
 		if MiniMapMailFrame then MiniMapMailFrame:Hide() end
 		return
 	end
@@ -449,6 +459,7 @@ end)
 
 tinsert(SM.onClose, function()
 	if SM.MailIcon then pcall(SM.MailIcon) end
+	closedAt = GetTime()
 	SM.Stop()
 	refresh:Hide()
 	resume:Hide()

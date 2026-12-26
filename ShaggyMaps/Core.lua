@@ -46,6 +46,7 @@ function SM.DB()
 	if not db.mapScale then db.mapScale = 0.788 end
 	if db.mapSmooth == nil then db.mapSmooth = true end
 	if db.keep == nil then db.keep = true end
+	if db.inDungeon == nil then db.inDungeon = true end
 	if db.blips == nil then db.blips = true end
 	for _, k in ipairs({ "quests", "qWorld", "qMini", "qTodo", "qTips", "qTrack", "qArrow", "qCorpse", "bark", "bDone", "qParty", "qShare", "onlyCan" }) do if db[k] == nil then db[k] = true end end
 	-- trainers and flight masters: C class and P profession trainers ("mine", "all", "off"), F flight masters ("all", "new", "off")

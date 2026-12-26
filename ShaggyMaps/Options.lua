@@ -235,6 +235,7 @@ local function Create()
 	Head("The map")
 	Check(y, "zoneInfo", "A zone's levels, fishing skill and dungeons under its name", "On a continent's map, for the zone the mouse is on.") y = y - 26
 	Check(y, "doors", "Mark the way into each dungeon", "A click on the mark opens the dungeon's own map, where the game has one.") y = y - 26
+	Check(y, "inDungeon", "In a dungeon: its own map and what its bosses drop", "Opening the map inside a dungeon or raid shows its bosses beside the map. Classic and Outland ones, of which the game has no map, show a picture.") y = y - 26
 	Check(y, "coords", "Where I am and where the mouse is, in numbers") y = y - 26
 	Check(y, "mapSmooth", "The map's corner follows the mouse smoothly", "On: pulling the map's corner makes it any size, and the corner stays under the mouse. Off: as it was before, in steps.") y = y - 26
 	Check(y, "keep", "The open map stays on the zone I look at", "Other addons can throw the open map back to where you stand. On: that is undone at once.") y = y - 26
