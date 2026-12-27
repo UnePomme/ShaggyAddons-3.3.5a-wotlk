@@ -124,7 +124,7 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the mailbox session
 -- ------------------------------------------------------------------------------------------------
-SM.onShow, SM.onClose, SM.onUpdate = {}, {}, {}
+SM.onShow, SM.onClose = {}, {}
 local ev = CreateFrame("Frame")
 SM.ev = ev
 for _, e in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_LEAVING_WORLD", "MAIL_INBOX_UPDATE", "UI_ERROR_MESSAGE",

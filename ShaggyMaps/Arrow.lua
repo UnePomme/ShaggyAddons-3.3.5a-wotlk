@@ -423,7 +423,6 @@ local function Step()
 	Say(frame.text, target.text or "")
 end
 
-function A.Target() return target end
 function A.Resize() if frame then Place() end end
 
 -- ------------------------------------------------------------------------------------------------
@@ -529,7 +528,7 @@ local function Faint()
 end
 function A.OpenMap(zone)
 	if not WorldMapFrame:IsShown() then
-		if InCombatLockdown() then SM.Print("the map cannot be opened from here in combat.") return false end
+		if InCombatLockdown() and WorldMapFrame:IsProtected() then SM.Print("the map cannot be opened from here in combat.") return false end
 		ShowUIPanel(WorldMapFrame)
 	end
 	for c = 1, select("#", GetMapContinents()) do
@@ -560,7 +559,6 @@ function A.ShowPlace(way, id)
 	A.Stars()
 	Faint()
 end
-function A.PeekNow() return peeks[#peeks] end
 
 -- ------------------------------------------------------------------------------------------------
 -- /way

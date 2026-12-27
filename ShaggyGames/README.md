@@ -1,4 +1,4 @@
-# ShaggyGames 1.10
+# ShaggyGames 1.14
 
 Games to play inside World of Warcraft 3.3.5a, against other players who have ShaggyGames or against the computer.
 

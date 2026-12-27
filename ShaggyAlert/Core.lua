@@ -12,7 +12,7 @@
 ]]
 ShaggyAlert = {}
 local SA = ShaggyAlert
-local floor, max, min = math.floor, math.max, math.min
+local max, min = math.max, math.min
 
 SA.KINDS = { "high", "low", "fail" }
 SA.KIND_NAME = { high = "Move", low = "Mild", fail = "Avoidable" }

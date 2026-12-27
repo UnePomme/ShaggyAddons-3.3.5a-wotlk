@@ -179,3 +179,132 @@ function SB.Sort(bags)
 end
 
 function SB.Sorting() return job ~= nil end
+
+-- ------------------------------------------------------------------------------------------------
+-- a tab of the guild bank. The server makes these moves one by one and tells everybody at the guild bank about each, so
+-- it goes gently: a few at a time, and the next few when those have arrived. Moves inside a tab take nothing out: they
+-- are in no log and cost none of the withdrawals of the day. What it does next is worked out anew from what is there, so
+-- somebody else taking or putting things meanwhile does no harm.
+-- ------------------------------------------------------------------------------------------------
+local AT_ONCE, EVERY, PATIENCE = 4, 0.5, 3
+local g                                  -- the sort going on: { tab, keys, sent, since, missed, moves, stacked }
+local gent = CreateFrame("Frame")
+gent:Hide()
+
+local function See(slot)
+	local _, count, locked = GetGuildBankItemInfo(g.tab, slot)
+	return GetGuildBankItemLink(g.tab, slot), count or 0, locked
+end
+local function GuildStop(msg)
+	if msg then SB.Print(msg) end
+	g = nil
+	gent:Hide()
+	if SB.Refresh then SB.Refresh() end
+end
+-- from one slot to another (n: only so many of the stack)
+local function Move(from, to, n)
+	local link, count = See(to)
+	if n then SplitGuildBankItem(g.tab, from, n) else PickupGuildBankItem(g.tab, from) end
+	PickupGuildBankItem(g.tab, to)
+	if CursorHasItem() then ClearCursor() end
+	g.sent[#g.sent + 1] = { to, link, count }
+	g.moves = g.moves + 1
+end
+local function Arrived()
+	for _, m in ipairs(g.sent) do
+		local link, count, locked = See(m[1])
+		if locked or (link == m[2] and count == m[3]) then return false end
+	end
+	return true
+end
+
+-- partial stacks of the same item together
+local function GuildStack()
+	local partial = {}
+	for slot = 1, 98 do
+		local link, count, locked = See(slot)
+		if link and not locked then
+			local id = SB.ItemID(link)
+			local most = select(8, GetItemInfo(link)) or 1
+			if count < most then
+				local first = partial[id]
+				if first then
+					local room = most - select(2, See(first))
+					Move(slot, first, count > room and room or nil)
+					partial[id] = nil
+					if #g.sent >= AT_ONCE then return end
+				else partial[id] = slot end
+			end
+		end
+	end
+end
+-- every item to its place. (Stacks of the same item may lie in any order among themselves: to swap two of them would
+-- only pour one into the other.) Returns whether all is in place
+local function GuildPlace()
+	local link, busy, items = {}, {}, {}
+	for slot = 1, 98 do
+		local count, locked
+		link[slot], count, locked = See(slot)
+		busy[slot] = locked
+		if link[slot] then
+			local id = link[slot] .. "#" .. count
+			g.keys[id] = g.keys[id] or Key(link[slot], count)
+			items[#items + 1] = { link = link[slot], key = g.keys[id] }
+		end
+	end
+	table.sort(items, function(a, b) return Less(a.key, b.key) end)
+	local right = true
+	for slot = 1, #items do
+		local want = items[slot].link
+		if link[slot] ~= want then
+			right = false
+			if not busy[slot] then
+				for from = 98, slot + 1, -1 do
+					-- (not one that is in its place already)
+					if link[from] == want and not busy[from] and not (items[from] and items[from].link == want) then
+						Move(from, slot)
+						busy[from], busy[slot] = true, true
+						break
+					end
+				end
+				if #g.sent >= AT_ONCE then break end
+			end
+		end
+	end
+	return right
+end
+
+gent:SetScript("OnUpdate", function(self, e)
+	if not g then self:Hide() return end
+	g.since = g.since + e
+	if g.since < EVERY then return end
+	if not SB.atGuild then return GuildStop() end
+	if GetCurrentGuildBankTab() ~= g.tab then return GuildStop("Sorting stopped: you went to another tab.") end
+	if InCombatLockdown() then return GuildStop("Sorting stopped: you are in combat.") end
+	if not Arrived() then
+		if g.since < PATIENCE then return end
+		g.missed = g.missed + 1
+		if g.missed >= 3 then return GuildStop("Sorting stopped: the guild bank did not take a move.") end
+	else g.missed = 0 end
+	-- (something is held that this did not pick up: you are moving something yourself)
+	if CursorHasItem() then return GuildStop("Sorting stopped: you picked something up.") end
+	g.sent, g.since = {}, 0
+	if not g.stacked then
+		GuildStack()
+		if #g.sent > 0 then return end
+		g.stacked = true
+	end
+	if GuildPlace() then return GuildStop("The tab is sorted.") end
+	if g.moves > 500 then return GuildStop("Sorting stopped (too many moves).") end
+end)
+
+function SB.SortGuild(tab)
+	if g then return GuildStop("Sorting stopped.") end
+	if not SB.atGuild then return end
+	if InCombatLockdown() then SB.Print("Not in combat.") return end
+	if CursorHasItem() then ClearCursor() end
+	g = { tab = tab, keys = {}, sent = {}, since = EVERY, missed = 0, moves = 0 }
+	gent:Show()
+	if SB.Refresh then SB.Refresh() end
+end
+function SB.SortingGuild() return g ~= nil end

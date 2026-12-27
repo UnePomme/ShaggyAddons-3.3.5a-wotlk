@@ -27,7 +27,7 @@ SB.BANK = { -1, 5, 6, 7, 8, 9, 10, 11 }
 SB.KEYRING = -2
 
 local DEFAULTS = {
-	columns = 10, bankColumns = 16, size = 35, spacing = 2, freeResize = true,
+	columns = 10, bankColumns = 16, guildColumns = 14, guildWindow = true, size = 35, spacing = 2, freeResize = true,
 	bagRow = false, reverse = false,
 	quality = true, quest = true, newGlow = true, ilvl = false, junkMark = true, unusable = true,
 	counts = true,

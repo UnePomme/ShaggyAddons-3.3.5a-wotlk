@@ -17,7 +17,6 @@ local WIDE, GAP = 227, 5                  -- (how wide: as the corner was dragge
 local frame, head, scroll, inner, bar, grip
 local titles, lines = {}, {}              -- buttons with a quest's title; lines of text
 local usedTitles, usedLines = 0, 0
-local shown = {}                          -- the quests in the list: { id, index, title, ... }
 local off, over = 0, 0                    -- how far the list is scrolled, and how far it can be
 local dirty = true
 local fars = {}                           -- quest -> how far, as last written (the list is drawn anew often: it must not go away meanwhile)
@@ -596,7 +595,7 @@ ev:SetScript("OnUpdate", function(_, e)
 	local t = titles[turn]
 	local b = t.block
 	if b and b.id then
-		local s, far = A.Nearest(b.id)
+		local _, far = A.Nearest(b.id)
 		local text = far and ("%d yd"):format(far) or ""
 		if fars[b.id] ~= text then
 			fars[b.id] = text

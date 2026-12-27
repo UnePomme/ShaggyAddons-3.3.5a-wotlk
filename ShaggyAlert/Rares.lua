@@ -12,7 +12,7 @@
 	/salert rares lists the rares of this zone; /salert rare ... for the rest (see the end of this file).
 ]]
 local SA = ShaggyAlert
-local floor, max, min = math.floor, math.max, math.min
+local floor = math.floor
 
 local NAME, LEVEL, ELITE, FIRST = 1, 2, 3, 4
 local AGAIN = 300                        -- seconds before the same rare sounds again

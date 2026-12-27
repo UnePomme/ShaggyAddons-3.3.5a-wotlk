@@ -17,7 +17,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local W, H, ROW_H, MAKE_ROWS, LEARN_ROWS = 320, 424, 38, 7, 2      -- (as tall as the profession window beside it)
-local panel, sel, rows, lrows, foot = nil, {}, {}, {}, nil
+local panel, rows, lrows, foot = nil, {}, {}, nil
 local makeOffset, bar = 0, nil
 
 local TYPE_COLOR = { optimal = "|cffff8040", medium = "|cffffff00", easy = "|cff40c040", trivial = "|cff808080" }
@@ -53,7 +53,7 @@ local function SpellOf(i)
 	return link and tonumber(link:match("enchant:(%d+)"))
 end
 
--- what is missing to make one, from the profession window: a list ("6x Saronite Bar", ...), or as one line of text
+-- what is missing to make one, from the profession window: a list ("6x Saronite Bar", ...)
 local function MissingList(i)
 	local out = {}
 	for r = 1, GetTradeSkillNumReagents(i) or 0 do
@@ -62,7 +62,6 @@ local function MissingList(i)
 	end
 	return out
 end
-local function Missing(i) return table.concat(MissingList(i), ", ") end
 
 -- what one of an item costs, in copper: what it goes for at the auction house when the Shaggy price store knows
 -- (ShaggyTooltips, ShaggyAuctions), else about what a vendor asks (four times what a vendor pays); nil if not known
@@ -91,16 +90,23 @@ local BEST = 6          -- only the cheapest few are suggested
 -- ------------------------------------------------------------------------------------------------
 -- what to make, what to learn
 -- ------------------------------------------------------------------------------------------------
+-- the recipes of yours that were seen in the window. (With a heading folded, a filter or a search it shows only some of
+-- them: the others are not to be learned for that)
+local seen = {}
 local function Think()
 	local skillName, rank, top = GetTradeSkillLine()
 	local skill = bySkillName[skillName or ""]
 	local crafts = skill and Crafts(skill) or {}
 	local known, make = {}, {}
+	local mine = not (IsTradeSkillLinked and IsTradeSkillLinked())
 	for i = 1, GetNumTradeSkills() or 0 do
 		local name, kind, avail = GetTradeSkillInfo(i)
 		if name and kind ~= "header" then
 			local spell = SpellOf(i)
-			if spell then known[spell] = true end
+			if spell then
+				known[spell] = true
+				if mine then seen[spell] = true end
+			end
 			local c = spell and crafts[spell]
 			local chance = c and Chance(rank, c[3], c[4]) or GUESS[kind] or 0
 			if chance > 0 then
@@ -133,7 +139,7 @@ local function Think()
 	local vendorRecipe = {}
 	for _, r in ipairs(D.recipes or {}) do vendorRecipe[r[SR.ID]] = r end
 	for spell, c in pairs(crafts) do
-		if not known[spell] then
+		if not known[spell] and not (mine and seen[spell]) then
 			if c[2] <= rank then
 				local chance = Chance(rank, c[3], c[4])
 				local r = c[5] > 0 and vendorRecipe[c[5]]

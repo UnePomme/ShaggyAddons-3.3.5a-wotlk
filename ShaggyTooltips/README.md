@@ -1,4 +1,4 @@
-# ShaggyTooltips 1.60
+# ShaggyTooltips 1.63
 
 Market value, disenchant value (with the materials) and sell price on item tooltips. Minimum buyout and, with
 ShaggyAccounting installed, what you have sold can be switched on too. Options with `/stt`.

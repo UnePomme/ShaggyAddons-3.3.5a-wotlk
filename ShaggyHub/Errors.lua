@@ -337,7 +337,6 @@ local function Create()
 	edit:SetScript("OnTextChanged", function(self, user)
 		if user and self.shownText then self:SetText(self.shownText) self:HighlightText() end
 	end)
-	edit.noSkin = true
 	es:SetScrollChild(edit)
 	es:EnableMouse(true)
 	es:SetScript("OnMouseDown", function() edit:SetFocus() end)

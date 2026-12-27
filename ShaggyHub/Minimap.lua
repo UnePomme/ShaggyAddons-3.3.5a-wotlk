@@ -152,7 +152,7 @@ end
 local ICONS = {
 	ShaggyAccounting = "INV_Misc_Coin_02", ShaggyAlert = "INV_Misc_Bell_01", ShaggyAuctions = "INV_Hammer_20", ShaggyBags = "INV_Misc_Bag_08",
 	ShaggyBars = "Ability_Warrior_OffensiveStance", ShaggyBuffs = "Spell_Holy_GreaterBlessingofKings", ShaggyCalendar = "INV_Misc_PocketWatch_01", ShaggyDisenchant = "INV_Enchant_Disenchant",
-	ShaggyGames = "INV_Misc_Dice_01", ShaggyJournal = "INV_Misc_Book_09", ShaggyLoot = "INV_Box_02", ShaggyMacro = "Trade_Engineering",
+	ShaggyGames = "INV_Misc_Dice_01", ShaggyGuild = "INV_Shirt_GuildTabard_01", ShaggyJournal = "INV_Misc_Book_09", ShaggyLoot = "INV_Box_02", ShaggyMacro = "Trade_Engineering",
 	ShaggyMail = "INV_Letter_15", ShaggyMaps = "INV_Misc_Map_01", ShaggyMessenger = "Ability_Warrior_RallyingCry", ShaggyOutfits = "INV_Chest_Cloth_17",
 	ShaggyProfile = "INV_Misc_GroupLooking", ShaggyRecipes = "INV_Scroll_03", ShaggyStats = "Spell_Holy_WordFortitude", ShaggyTalents = "Ability_Marksmanship",
 	ShaggyTooltips = "INV_Misc_Spyglass_03", ShaggyTranslate = "INV_Misc_Book_06",

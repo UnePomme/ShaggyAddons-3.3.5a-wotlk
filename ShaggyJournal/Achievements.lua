@@ -406,6 +406,3 @@ end
 GameTooltip:HookScript("OnTooltipSetUnit", function(tip) pcall(Unit, tip) end)
 GameTooltip:HookScript("OnTooltipSetItem", function(tip) pcall(Item, tip) end)
 if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", function(tip) pcall(Item, tip) end) end
-
--- for looking into it (and for trying it out)
-function SJ.AchievementState() return ready, #known, byCreature, byName, byItem end

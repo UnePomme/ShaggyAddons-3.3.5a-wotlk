@@ -511,7 +511,7 @@ local function Context()
 	return nil
 end
 
-local repairAt, bidAt, sendAt = 0, 0, 0
+local repairAt, bidAt = 0, 0
 local lastMoney
 
 local function Name(delta)
@@ -658,7 +658,7 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- window
 -- ------------------------------------------------------------------------------------------------
-local frame, pages, lists = nil, {}, {}
+local frame, pages = nil, {}
 local Refresh
 
 local function Backdrop(f, a)

@@ -30,7 +30,6 @@ local typingOut = {}    -- name -> when "typing" was last sent (nil: not typing)
 local WIM_HELLO = "1.0.0:0"
 
 function SME.Peer(name) return name and peers[name] or nil end
-function SME.IsGM(name) return gm[name] end
 function SME.MarkGM(name) gm[name] = true end
 
 -- what to show for a person: "ShaggyMessenger 0.1", "WIM 3.3.7", both, or nil

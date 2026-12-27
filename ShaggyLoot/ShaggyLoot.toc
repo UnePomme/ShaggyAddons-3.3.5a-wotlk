@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyLoot|cFF00FF00 v1.31|r
+## Title: ShaggyLoot|cFF00FF00 v1.36|r
 ## Notes: Fast loot, a compact loot window, roll bars with rules that roll for you, a loot feed, vendors as a searchable list, and junk selling. /sloot
 ## Author: Shaggy
-## Version: 1.31
+## Version: 1.36
 ## SavedVariables: ShaggyLootDB
 
 skin\ShaggySkin.lua

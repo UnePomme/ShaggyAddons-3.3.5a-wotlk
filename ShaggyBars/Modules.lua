@@ -6,7 +6,6 @@
 ]]
 local SB = ShaggyBars
 if not SB or SB.off then return end
-local floor = math.floor
 
 local BT = { modules = {}, order = {}, options = {} }
 SB.BT = BT
@@ -206,10 +205,7 @@ function Proto:Enable() self:Show() end
 function Proto:Disable() self:Hide() end
 function Proto:GetConfigScale() return self.config.position.scale or 1 end
 function Proto:SetConfigScale(s) self.config.position.scale = s self:LoadPosition() end
-function Proto:GetConfigAlpha() return self.config.alpha or 1 end
-function Proto:SetConfigAlpha(a) self.config.alpha = a self:SetAlpha(a) end
 function Proto:ControlClickThrough() end
-function Proto:GetAnchor() return "TOPLEFT" end
 
 function BT.Bar:Create(id, config, name)
 	local bar = CreateFrame("Frame", "ShaggyBars" .. id, UIParent)

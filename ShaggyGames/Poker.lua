@@ -19,7 +19,7 @@ local PK = { id = "poker", name = "Poker" }
 
 local START, HANDS = 1000, 8
 local BLINDS = { 10, 20, 30, 50, 75, 100, 150, 200, 300, 500 }
-local PIECES, EACH = 7, 8
+local EACH = 8
 
 local RANK = { "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A" }
 local ONE = { "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace" }

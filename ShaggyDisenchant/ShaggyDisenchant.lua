@@ -415,12 +415,6 @@ local function MenuList(tbl, level)
 	return #ids
 end
 
-local function Count(tbl)
-	local n = 0
-	for _ in pairs(tbl) do n = n + 1 end
-	return n
-end
-
 local function SkipMenu(_, level)
 	local db = DB()
 	local info
@@ -501,8 +495,10 @@ local function Create()
 		local left, top = frame:GetLeft(), frame:GetTop()
 		if left and top then DB().x, DB().y = math.floor(left + 0.5), math.floor(top + 0.5) end
 		if InCombatLockdown() then return end
-		button:ClearAllPoints()
-		button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+		if fight ~= true then
+			button:ClearAllPoints()
+			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+		end
 		if frame:IsShown() and fight ~= true then button:Show() end
 	end
 	drag:SetScript("OnUpdate", function(self)
@@ -790,7 +786,7 @@ local function Create()
 	Fit()
 
 	frame:SetScript("OnShow", function()
-		if not InCombatLockdown() then button:Show() end
+		if InCombatLockdown() then frame.combat:Show() else frame.combat:Hide() button:Show() end
 		Update()
 	end)
 	frame:SetScript("OnHide", function()
@@ -833,13 +829,22 @@ ev:SetScript("OnEvent", function(self, event, arg1)
 		pending, wait = true, 0.2
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		-- the last moment the secure button may be hidden
-		if button then button:Hide() end
+		-- (and taken off the window: with it on, the window itself could not be opened or closed in a fight)
+		if button then
+			button:Hide()
+			button:ClearAllPoints()
+			button:SetPoint("CENTER", UIParent, "CENTER")
+		end
 		if frame and frame:IsShown() then frame.combat:Show() end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if skinPending then
 			local old = skinPending.old
 			skinPending = false
 			ApplySkin(old, SD.skin)
+		end
+		if button and frame then
+			button:ClearAllPoints()
+			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
 		end
 		if frame and frame:IsShown() then
 			button:Show()
@@ -871,7 +876,10 @@ function SD.Show()
 end
 
 function ShaggyDisenchant_Toggle()
-	if not frame then Create() end
+	if not frame then
+		if InCombatLockdown() then Print("the window cannot be made in a fight: open it once before one.") return end
+		Create()
+	end
 	if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 

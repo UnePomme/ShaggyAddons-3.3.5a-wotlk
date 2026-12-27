@@ -296,7 +296,6 @@ end
 
 -- four small buttons in a row
 local function AddNudges(bar)
-	local row = {}
 	local moves = { { "<", -1, 0 }, { ">", 1, 0 }, { "^", 0, 1 }, { "v", 0, -1 } }
 	for i, m in ipairs(moves) do
 		local b = Take("button")
@@ -308,7 +307,6 @@ local function AddNudges(bar)
 			SB.RefreshPane()
 		end
 		b:SetPoint("TOPLEFT", pane, "TOPLEFT", 10 + (i - 1) * 62, y)
-		row[i] = b
 	end
 	y = y - 28
 end

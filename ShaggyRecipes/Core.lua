@@ -12,7 +12,6 @@ ShaggyRecipes = {}
 local SR = ShaggyRecipes
 local D = ShaggyRecipesData or { skills = {}, vendors = {}, recipes = {}, crafts = {} }
 SR.data = D
-local floor, max, min = math.floor, math.max, math.min
 
 -- a recipe: { item, name, quality, skill, rank, price, rep or false, standing, the item it makes (0: none), { npc, stock, cost }, ... }
 SR.ID, SR.NAME, SR.QUALITY, SR.SKILL, SR.RANK, SR.PRICE, SR.REP, SR.STANDING, SR.MAKES, SR.FIRST = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10

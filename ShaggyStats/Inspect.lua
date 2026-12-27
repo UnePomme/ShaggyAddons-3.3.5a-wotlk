@@ -8,7 +8,7 @@
 ]]
 local SS = ShaggyStats
 local floor, max = math.floor, math.max
-local WHITE, GREEN, RED, GREY = { 1, 1, 1 }, { 0.3, 1, 0.3 }, { 1, 0.35, 0.3 }, { 0.6, 0.6, 0.6 }
+local WHITE, GREEN, RED = { 1, 1, 1 }, { 0.3, 1, 0.3 }, { 1, 0.35, 0.3 }
 
 -- ------------------------------------------------------------------------------------------------
 -- reading one line of an item's text
@@ -213,8 +213,8 @@ local KINDS = { ["One-Handed Axes"] = 0, ["Two-Handed Axes"] = 1, Bows = 2, Guns
 	["One-Handed Swords"] = 7, ["Two-Handed Swords"] = 8, Staves = 10, ["Fist Weapons"] = 13, Miscellaneous = 14, Daggers = 15, Thrown = 16,
 	Crossbows = 18, Wands = 19, ["Fishing Poles"] = 20 }
 -- expertise a race has with a kind of weapon
-local RACE_SKILL = { Human = { 3, [4] = true, [5] = true, [7] = true, [8] = true }, Orc = { 5, [0] = true, [1] = true, [13] = true },
-	Dwarf = { 5, [4] = true, [5] = true } }
+local RACE_SKILL = { Human = { [4] = 3, [5] = 3, [7] = 3, [8] = 3 }, Orc = { [0] = 5, [1] = 5, [13] = 5 },
+	Dwarf = { [4] = 5, [5] = 5 } }
 
 local function Kind(unit, slot)
 	local link = GetInventoryItemLink(unit, slot)
@@ -262,7 +262,7 @@ function SS.Estimate(unit, gear)
 	local function R(k) return G(k) / tonumber(At(DATA.rating[k], level)) end
 
 	-- talents, split by what they do
-	local hand, off, far = Kind(unit, 16), Kind(unit, 17), Kind(unit, 18)
+	local hand, far = Kind(unit, 16), Kind(unit, 18)
 	local _, offLoc = Kind(unit, 17)
 	local shield = offLoc == "INVTYPE_SHIELD"
 	local form = Form(unit, class)
@@ -303,7 +303,7 @@ function SS.Estimate(unit, gear)
 	if race == "Human" then pct.spi = (pct.spi or 1) * 1.03 elseif race == "Gnome" then pct.int = (pct.int or 1) * 1.05
 	elseif race == "Draenei" then Sum("hit", 1) Sum("far_hit", 1) Sum("spellhit", 1) end
 	local skill = RACE_SKILL[race]
-	local mainSkill = skill and hand and skill[hand] and skill[1] or 0
+	local mainSkill = skill and hand and skill[hand] or 0
 
 	if G("intpct") > 0 then pct.int = (pct.int or 1) * (1 + G("intpct") / 100) end
 

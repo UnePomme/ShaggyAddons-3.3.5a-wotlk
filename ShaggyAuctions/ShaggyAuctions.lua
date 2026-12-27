@@ -37,7 +37,7 @@ if ShaggyAuctions then return end
 ShaggyAuctions = { VERSION = "1.14" }
 local SA = ShaggyAuctions
 
-local floor, max, min, abs = math.floor, math.max, math.min, math.abs
+local floor, max, min = math.floor, math.max, math.min
 local tinsert, tremove, tsort, tconcat = table.insert, table.remove, table.sort, table.concat
 local PER_PAGE = 50
 
@@ -1924,7 +1924,6 @@ Buy = function(sure)
 	if i then
 		PlaceAuctionBid("list", i, d.buyout)
 		DropResult(d)
-		search.boughtAt = GetTime()
 		Status("Bought " .. d.count .. " x " .. d.name .. " for " .. Money(d.buyout) .. ".")
 		-- deals: the top line is selected and made ready for the next Buy
 		SelectTop()
@@ -2564,7 +2563,6 @@ local TIME_LEFT = { "< 30 min", "30 min - 2 h", "2 - 12 h", "12 - 48 h" }
 
 local function OwnedRows()
 	local out = {}
-	local me = Me()
 	for i = 1, GetNumAuctionItems("owner") do
 		local name, _, count, _, _, _, minBid, _, buyout, bid, _, _, saleStatus = GetAuctionItemInfo("owner", i)
 		if name then

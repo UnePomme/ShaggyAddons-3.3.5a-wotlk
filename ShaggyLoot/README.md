@@ -1,4 +1,4 @@
-# ShaggyLoot 1.31
+# ShaggyLoot 1.36
 
 Looting, loot rolls and vendors. Settings: `/sloot` (or `/shaggyloot`). `/sloot anchors` shows two boxes to drag: where
 the loot rolls and the loot feed go. `/sloot fast` switches fast loot off and on.

@@ -1,4 +1,4 @@
-# ShaggyBars 1.131
+# ShaggyBars 1.135
 
 Action bars, cast bars, heal frames and the Diablo bar art for World of Warcraft 3.3.5a, in place of Bartender4,
 Quartz, HealBot and Decursive.

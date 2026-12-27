@@ -72,6 +72,41 @@ function SetItemRef(link, text, button, ...)
 end
 
 -- ------------------------------------------------------------------------------------------------
+-- the menu of a player's name (right-click, in the chat, this window or the friends list): "Guild Invite" as well, when
+-- your rank may invite and the player is not in your guild already. The game's list of what the menu has is left as it
+-- is (an addon's change to it would cost the menu its protected entries): the line is put in when the menu is made.
+-- ------------------------------------------------------------------------------------------------
+local function InMyGuild(name)
+	for i = 1, GetNumGuildMembers(true) or 0 do
+		if GetGuildRosterInfo(i) == name then return true end
+	end
+	return false
+end
+local function GuildLine(menu, which)
+	if which ~= "FRIEND" or UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
+	local name = menu and menu.name
+	-- (someone from another realm, in a battleground, cannot be invited)
+	if not name or name == UnitName("player") or menu.server and menu.server ~= "" then return end
+	if not IsInGuild() or not CanGuildInvite() or InMyGuild(name) then return end
+	local list = DropDownList1
+	local last = _G["DropDownList1Button" .. (list.numButtons or 0)]
+	local cancel = last and last.value == "CANCEL"
+	-- (in the place of Cancel, which comes after it again)
+	if cancel then list.numButtons = list.numButtons - 1 end
+	local info = UIDropDownMenu_CreateInfo()
+	info.text, info.value, info.owner, info.notCheckable = "Guild Invite", "SHAGGY_GUILD_INVITE", which, 1
+	info.func = function() GuildInvite(name) end
+	UIDropDownMenu_AddButton(info, 1)
+	if cancel then
+		info = UIDropDownMenu_CreateInfo()
+		info.text, info.value, info.owner, info.notCheckable = CANCEL, "CANCEL", which, 1
+		info.func = function() CloseDropDownMenus() end
+		UIDropDownMenu_AddButton(info, 1)
+	end
+end
+if UnitPopup_ShowMenu then hooksecurefunc("UnitPopup_ShowMenu", GuildLine) end
+
+-- ------------------------------------------------------------------------------------------------
 -- what is done to every line a chat window shows
 -- ------------------------------------------------------------------------------------------------
 local SHORT = { GUILD = "G", OFFICER = "O", PARTY = "P", PARTY_LEADER = "PL", RAID = "R", RAID_LEADER = "RL", RAID_WARNING = "RW",

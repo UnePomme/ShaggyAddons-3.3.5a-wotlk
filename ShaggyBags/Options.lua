@@ -18,7 +18,8 @@ local function Set(path, v)
 	if a then t, key = t[a], b end
 	t[key] = v
 	-- the slot size slider is for both windows: a size the bank got from its own corner gives way
-	if key == "size" then t.bankSize = nil end
+	if key == "size" then t.bankSize, t.guildSize = nil, nil end
+	if key == "guildWindow" and SB.GuildTake then SB.GuildTake() end
 	SB.Refresh()
 end
 
@@ -114,6 +115,8 @@ local function Build()
 	Check(x, y, "The auction house", "open.auction") y = y - 24
 	Check(x, y, "A trade", "open.trade") y = y - 24
 	Check(x, y, "The guild bank", "open.guildbank") y = y - 32
+	Head(x, y, "Guild bank") y = y - 22
+	Check(x, y, "In a window of ShaggyBags", "guildWindow", "Off: the game's own guild bank window.") y = y - 32
 	Head(x, y, "Junk and counts") y = y - 22
 	Check(x, y, "Coin mark on junk", "junkMark") y = y - 24
 	Check(x, y, "The window follows the mouse when its corner is pulled", "freeResize", "On: the window takes exactly the size you pull it to, and the slots fill it as well as they can. Off: as it was before, the window is only ever as large as its slots.") y = y - 24
@@ -145,6 +148,7 @@ SLASH_SHAGGYBAGS2 = "/shaggybags"
 SlashCmdList["SHAGGYBAGS"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "bank" then SB.Toggle("bank")
+	elseif msg == "guild" then SB.Toggle("guild")
 	elseif msg == "options" or msg == "config" then ShaggyBags_Options()
 	elseif msg == "sort" then SB.Sort(SB.BAGS)
 	else SB.Toggle("bags") end

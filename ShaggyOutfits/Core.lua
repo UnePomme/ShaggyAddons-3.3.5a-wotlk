@@ -10,7 +10,6 @@
 ]]
 ShaggyOutfits = {}
 local SO = ShaggyOutfits
-local floor = math.floor
 SO.NAME_MAX = 16
 SO.MAX = rawget(_G, "MAX_EQUIPMENT_SETS_PER_PLAYER") or 10
 SO.AUTO = { "spec1", "spec2", "pvp" }

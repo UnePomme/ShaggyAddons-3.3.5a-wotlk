@@ -170,9 +170,16 @@ local function Binds(slot)
 end
 
 -- should the game still refuse one: what it was is written down (ShaggyLootDB.blocked, the last 10), to find out why
+-- That item is not tried again, and after three of them it is all left to the game's own auto-loot until the next login.
+-- (a frame of its own: the game says it while the other one is still busy with the loot, and does not call that one twice)
 local trying
-SL.On("ADDON_ACTION_BLOCKED", function(addon, what)
+local refused, refusals = {}, 0
+local ear = CreateFrame("Frame")
+ear:RegisterEvent("ADDON_ACTION_BLOCKED")
+ear:SetScript("OnEvent", function(_, _, addon, what)
 	if addon ~= "ShaggyLoot" or not trying or not tostring(what):find("LootSlot") then return end
+	refused[trying.item or "?"] = true
+	refusals = refusals + 1
 	local db = SL.DB()
 	db.blocked = type(db.blocked) == "table" and db.blocked or {}
 	tinsert(db.blocked, { at = time(), item = trying.item, quality = trying.quality, link = trying.link, slots = GetNumLootItems(),
@@ -181,15 +188,19 @@ SL.On("ADDON_ACTION_BLOCKED", function(addon, what)
 end)
 
 function SL.FastLoot()
-	if not SL.DB().fast or not SL.AutoLootApplies() then return false end
+	if not SL.DB().fast or refusals >= 3 or not SL.AutoLootApplies() then return false end
+	-- (money in a fight: the game refuses that to an addon, and takes it itself)
+	local fight = InCombatLockdown()
 	for slot = GetNumLootItems(), 1, -1 do
 		local _, item, _, quality, locked = GetLootSlotInfo(slot)
-		if not locked and not Binds(slot) then
-			trying = { item = item, quality = quality, link = GetLootSlotLink(slot) }
+		local link = GetLootSlotLink(slot)
+		-- (an item the game has not heard of yet does not say whether it binds: that one is left as well)
+		if not locked and not refused[item or "?"] and (LootSlotIsItem(slot) and link and GetItemInfo(link) or not LootSlotIsItem(slot) and not fight) and not Binds(slot) then
+			trying = { item = item, quality = quality, link = link }
 			LootSlot(slot)
+			if refusals >= 3 then break end
 		end
 	end
-	trying = nil
 	return true
 end
 SL.On("LOOT_OPENED", function() SL.FastLoot() end)

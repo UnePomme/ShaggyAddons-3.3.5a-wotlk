@@ -86,7 +86,7 @@ local function Create()
 		{ "fail", "Avoidable: you could have dodged that", "A hit you could have stepped away from. A falling note." },
 	}
 	for _, k in ipairs(KINDS) do
-		local c = Check(y, k[1], k[2], k[3])
+		Check(y, k[1], k[2], k[3])
 		local b = Button(win, "Test", 60, function() SA.Test(k[1]) end)
 		b:SetPoint("TOPRIGHT", -16, y - 1)
 		y = y - 28

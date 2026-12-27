@@ -1145,7 +1145,6 @@ function SB.HealTest(mode)
 	Roster()
 	SB.UpdateMover(bar)
 end
-function SB.HealTesting() return test end
 
 -- ------------------------------------------------------------------------------------------------
 -- events

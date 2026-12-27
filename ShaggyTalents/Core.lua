@@ -13,7 +13,7 @@
 ]]
 ShaggyTalents = {}
 local ST = ShaggyTalents
-local floor, max, min = math.floor, math.max, math.min
+local min = math.min
 
 ST.MAX_POINTS = 71          -- at level 80: a point a level from 10 on
 ST.ROW_POINTS = 5           -- points in the rows above that open the next row
@@ -85,12 +85,6 @@ end
 function ST.NewPlan()
 	local p = {}
 	for tab in ipairs(ST.Trees() or {}) do p[tab] = {} end
-	return p
-end
-
-function ST.CopyPlan(plan)
-	local p = ST.NewPlan()
-	for tab, t in pairs(plan) do if p[tab] then for i, v in pairs(t) do if v > 0 then p[tab][i] = v end end end end
 	return p
 end
 

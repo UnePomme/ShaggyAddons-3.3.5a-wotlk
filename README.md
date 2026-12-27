@@ -20,29 +20,30 @@ To update, replace the folders with the new ones. Your settings are kept by the 
 
 | Addon | Version | Opens with | What it is for |
 |---|---|---|---|
-| [ShaggyAccounting](#shaggyaccounting) | 1.40 | `/sacc` | Sales, purchases and gold over time |
-| [ShaggyAlert](#shaggyalert) | 1.13 | `/salert` | Warns you of bad ground and of rare creatures |
-| [ShaggyAuctions](#shaggyauctions) | 1.44 | `/sah` | Auction house: scan, search, sell |
-| [ShaggyBags](#shaggybags) | 1.66 | `/sbags` | All bags in one window |
-| [ShaggyBars](#shaggybars) | 1.131 | `/sbars` | Action bars, orbs, frames, nameplates |
-| [ShaggyBuffs](#shaggybuffs) | 1.20 | `/sbuffs` | Class and group buffs |
-| [ShaggyCalendar](#shaggycalendar) | 1.20 | `/scal` | Holidays, lockouts, notes |
-| [ShaggyDisenchant](#shaggydisenchant) | 1.42 | `/sde` | Disenchant, mill and prospect |
-| [ShaggyGames](#shaggygames) | 1.10 | `/sgames` | Board and card games |
-| [ShaggyHub](#shaggyhub) | 1.30 | `/shaggyhub` | One window for all addons |
-| [ShaggyJournal](#shaggyjournal) | 1.27 | `/sj` | Collections, reputations, characters |
-| [ShaggyLoot](#shaggyloot) | 1.31 | `/sloot` | Looting, rolls, vendors, junk |
-| [ShaggyMacro](#shaggymacro) | 1.45 | `/smacro` | Long macros and sequences |
-| [ShaggyMail](#shaggymail) | 1.27 | `/smail` | A quicker mailbox |
-| [ShaggyMaps](#shaggymaps) | 1.70 | `/smaps` | Quests, places and dungeon maps |
-| [ShaggyMessenger](#shaggymessenger) | 1.133 | `/sme` | Whispers and chat in tabs |
-| [ShaggyOutfits](#shaggyoutfits) | 1.48 | `/soutfit` | Gear sets and looks |
-| [ShaggyProfile](#shaggyprofile) | 1.36 | `/sprofile` | Save and load the whole interface |
-| [ShaggyRecipes](#shaggyrecipes) | 1.30 | `/srecipes` | Recipes and levelling professions |
-| [ShaggyStats](#shaggystats) | 1.15 | `/sstats` | Every stat at once |
-| [ShaggyTalents](#shaggytalents) | 1.16 | `/stalents` | Talent trees and builds |
-| [ShaggyTooltips](#shaggytooltips) | 1.60 | `/stt` | More on items and creatures |
-| [ShaggyTranslate](#shaggytranslate) | 3.2 | `/stranslate` | English and Spanish chat |
+| [ShaggyAccounting](#shaggyaccounting) | 1.44 | `/sacc` | Sales, purchases and gold over time |
+| [ShaggyAlert](#shaggyalert) | 1.17 | `/salert` | Warns you of bad ground and of rare creatures |
+| [ShaggyAuctions](#shaggyauctions) | 1.48 | `/sah` | Auction house: scan, search, sell |
+| [ShaggyBags](#shaggybags) | 1.74 | `/sbags` | All bags in one window |
+| [ShaggyBars](#shaggybars) | 1.135 | `/sbars` | Action bars, orbs, frames, nameplates |
+| [ShaggyBuffs](#shaggybuffs) | 1.24 | `/sbuffs` | Class and group buffs |
+| [ShaggyCalendar](#shaggycalendar) | 1.24 | `/scal` | Holidays, lockouts, notes |
+| [ShaggyDisenchant](#shaggydisenchant) | 1.47 | `/sde` | Disenchant, mill and prospect |
+| [ShaggyGames](#shaggygames) | 1.14 | `/sgames` | Board and card games |
+| [ShaggyGuild](#shaggyguild) | 1.20 | `/sguild` | Guild roster, ranks, history, recruiting |
+| [ShaggyHub](#shaggyhub) | 1.36 | `/shaggyhub` | One window for all addons |
+| [ShaggyJournal](#shaggyjournal) | 1.31 | `/sj` | Collections, reputations, characters |
+| [ShaggyLoot](#shaggyloot) | 1.36 | `/sloot` | Looting, rolls, vendors, junk |
+| [ShaggyMacro](#shaggymacro) | 1.48 | `/smacro` | Long macros and sequences |
+| [ShaggyMail](#shaggymail) | 1.31 | `/smail` | A quicker mailbox |
+| [ShaggyMaps](#shaggymaps) | 1.75 | `/smaps` | Quests, places and dungeon maps |
+| [ShaggyMessenger](#shaggymessenger) | 1.138 | `/sme` | Whispers and chat in tabs |
+| [ShaggyOutfits](#shaggyoutfits) | 1.52 | `/soutfit` | Gear sets and looks |
+| [ShaggyProfile](#shaggyprofile) | 1.41 | `/sprofile` | Save and load the whole interface |
+| [ShaggyRecipes](#shaggyrecipes) | 1.34 | `/srecipes` | Recipes and levelling professions |
+| [ShaggyStats](#shaggystats) | 1.19 | `/sstats` | Every stat at once |
+| [ShaggyTalents](#shaggytalents) | 1.20 | `/stalents` | Talent trees and builds |
+| [ShaggyTooltips](#shaggytooltips) | 1.63 | `/stt` | More on items and creatures |
+| [ShaggyTranslate](#shaggytranslate) | 3.5 | `/stranslate` | English and Spanish chat |
 
 ### ShaggyAccounting
 
@@ -150,6 +151,20 @@ Connect 4, chess, checkers, Reversi, Battleboat and poker, against other players
 <img src="images/ShaggyGames.png" width="800" alt="ShaggyGames">
 
 [More about ShaggyGames](ShaggyGames/README.md)
+
+### ShaggyGuild
+
+Your guild in one window, in place of the game's own. Sort and search the roster, tick several members and change their rank together, see who has been away, and link alts to their main. Keeps a history of who joined, left or was promoted, and of whom you invited. Open it with `/sguild`.
+
+<img src="images/ShaggyGuild.png" width="900" alt="ShaggyGuild">
+
+The history, and what each rank may do (for the guild master):
+
+| | |
+|---|---|
+| <img src="images/ShaggyGuild-history.png" width="440" alt="History"> | <img src="images/ShaggyGuild-control.png" width="440" alt="Ranks"> |
+
+[More about ShaggyGuild](ShaggyGuild/README.md)
 
 ### ShaggyHub
 

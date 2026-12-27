@@ -118,6 +118,8 @@ local function Apply(f)
 	applying = true
 	ApplySize(f)
 	applying = nil
+	-- (a window that remembers its place by itself says so: two memories would pull it to and fro. Its size is still done here)
+	if f.shaggyOwnPlace then db.pos[name] = nil return end
 	local p = db.pos[name]
 	if not p then return end
 	-- the place is kept in screen units: p[3] is the window's scale when it was saved (older ones have none)
@@ -145,6 +147,7 @@ end
 local function Save(f)
 	local left, top = f:GetLeft(), f:GetTop()
 	if not left or not top then return end
+	if f.shaggyOwnPlace then Hook(f) return end
 	db.pos[f:GetName()] = { floor(left + 0.5), floor(top + 0.5), f:GetEffectiveScale() }
 	Hook(f)
 end
@@ -176,7 +179,6 @@ end
 local moving          -- { f, x, y, left, top, own, pending }
 local wasLeft, wasRight
 local toldOnce
-local slow = 0
 local STRIP = 70      -- how far down from a window's top edge a plain drag may start (screen pixels)
 local SLACK = 6       -- how far the mouse has to move before a plain drag starts
 

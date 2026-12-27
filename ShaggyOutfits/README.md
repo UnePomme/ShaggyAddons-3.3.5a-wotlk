@@ -1,4 +1,4 @@
-# ShaggyOutfits 1.48
+# ShaggyOutfits 1.52
 
 Sets of gear to change into with one click, and by themselves. For World of Warcraft 3.3.5a.
 

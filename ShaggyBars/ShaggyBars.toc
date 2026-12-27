@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyBars|cFF00FF00 v1.131|r
+## Title: ShaggyBars|cFF00FF00 v1.135|r
 ## Notes: Action bars, cast bars, heal frames, nameplates and the Diablo bar art, orbs and target bar. /sbars
 ## Author: Shaggy
-## Version: 1.131
+## Version: 1.135
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyBarsDB
 ## SavedVariablesPerCharacter: ShaggyBarsCharDB

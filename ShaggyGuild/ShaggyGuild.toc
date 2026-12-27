@@ -1,0 +1,15 @@
+## Interface: 30300
+## Title: ShaggyGuild|cFF00FF00 v1.20|r
+## Notes: Looks after a guild: the roster with searches, ranks for many at once, notes, alts, a history that is kept, recruiting. /sguild
+## Author: Shaggy
+## Version: 1.20
+## SavedVariables: ShaggyGuildDB
+
+skin\ShaggySkin.lua
+Core.lua
+Kit.lua
+Ranks.lua
+Window.lua
+Roster.lua
+Pages.lua
+Control.lua

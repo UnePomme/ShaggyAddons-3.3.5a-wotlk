@@ -132,7 +132,7 @@ local function Detail(e, keep)
 	end
 
 	local side, level, log = SJ.Side(), UnitLevel("player"), SJ.QuestLog()
-	local again, daily, once, done, doneRep, higher = {}, {}, {}, 0, 0, 0
+	local again, daily, once, done, doneRep = {}, {}, {}, 0, 0
 	local onceRep = 0
 	for _, q in ipairs(Quests(e.name)) do
 		if q.side == "" or q.side == side then

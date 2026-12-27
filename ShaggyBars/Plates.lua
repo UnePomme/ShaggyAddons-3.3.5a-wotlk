@@ -458,7 +458,7 @@ local function ShowAuras(p, now)
 end
 
 local function Refresh(p)
-	local f, o = p.plate, p.o
+	local o = p.o
 	local c = Cfg()
 	-- life
 	local lo, hi = o.hb:GetMinMaxValues()

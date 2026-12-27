@@ -1,4 +1,4 @@
-# ShaggyStats 1.15
+# ShaggyStats 1.19
 
 Every stat of your character at once, in a panel beside the character sheet (press C).
 

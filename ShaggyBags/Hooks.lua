@@ -84,7 +84,7 @@ local function NoteGuild()
 	local db, realm = SB.DB(), GetRealmName() or "?"
 	db.guilds = type(db.guilds) == "table" and db.guilds or {}
 	db.guilds[realm] = db.guilds[realm] or {}
-	local g = { at = time(), tabs = db.guilds[realm][guild] and db.guilds[realm][guild].tabs or {} }
+	local g = { at = time(), money = GetGuildBankMoney(), tabs = db.guilds[realm][guild] and db.guilds[realm][guild].tabs or {} }
 	db.guilds[realm][guild] = g
 	for tab in pairs(asked) do
 		if select(3, GetGuildBankTabInfo(tab)) then
@@ -94,7 +94,8 @@ local function NoteGuild()
 				local item = link and link:match("item:[%-%d:]+")
 				if item then items[slot] = item .. ";" .. (select(2, GetGuildBankItemInfo(tab, slot)) or 1) end
 			end
-			g.tabs[tab] = { items = items }
+			local name, icon = GetGuildBankTabInfo(tab)
+			g.tabs[tab] = { items = items, name = name, icon = icon }
 		end
 	end
 end
@@ -132,13 +133,18 @@ end)
 -- it is seen again; when both addons have one, the newer
 local counted = {}
 SB.On("GUILDBANKFRAME_CLOSED", function() counted = {} end)
-function SB.GuildCounts(id)
-	local realm, newest, out = GetRealmName() or "?", {}, {}
+-- the guild banks seen on this realm: { [guild] = { at, money, tabs } }
+function SB.Guilds()
+	local realm, newest = GetRealmName() or "?", {}
 	for _, all in ipairs({ SB.DB().guilds or {}, type(ShaggyJournalDB) == "table" and ShaggyJournalDB.guilds or {} }) do
 		for guild, g in pairs(all[realm] or {}) do
 			if not newest[guild] or (g.at or 0) > (newest[guild].at or 0) then newest[guild] = g end
 		end
 	end
+	return newest
+end
+function SB.GuildCounts(id)
+	local newest, out = SB.Guilds(), {}
 	for guild, g in pairs(newest) do
 		local c = counted[guild]
 		if not c or c.at ~= g.at then

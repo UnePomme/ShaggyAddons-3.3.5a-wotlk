@@ -22,9 +22,10 @@ M.DATA = {
 	ShaggyCalendarDB = { "realms", "notes" },
 	ShaggyDisenchantDB = { "importedFromAIO" },
 	ShaggyGamesDB = { "record", "computer" },
+	ShaggyGuildDB = { "guilds" },
 	ShaggyHubDB = { "errors", "cursor.done", "perf" },
 	ShaggyJournalDB = { "alts", "altGone", "chars", "guilds" },
-	ShaggyLootDB = {},
+	ShaggyLootDB = { "blocked" },
 	ShaggyMacroDB = {},
 	ShaggyMailDB = { "book", "clean", "cleanAt" },
 	ShaggyMapsDB = { "today", "week", "ways", "follow", "flights" },
@@ -266,7 +267,7 @@ end
 -- chat windows, what each shows, and the chat colors
 -- ------------------------------------------------------------------------------------------------
 local function ReadChat()
-	local out = { windows = {}, colors = {}, joined = {} }
+	local out = { windows = {}, colors = {} }
 	for i = 1, NUM_CHAT_WINDOWS or 10 do
 		local w = { info = { GetChatWindowInfo(i) }, groups = { GetChatWindowMessages(i) }, channels = {} }
 		-- (a list with holes in it would not survive: what is missing is written as false)

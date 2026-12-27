@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyDisenchant|cFF00FF00 v1.42|r
+## Title: ShaggyDisenchant|cFF00FF00 v1.47|r
 ## Notes: Disenchant, mill and prospect from one list, one click per item. /sde
 ## Author: Shaggy
-## Version: 1.42
+## Version: 1.47
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyDisenchantDB
 

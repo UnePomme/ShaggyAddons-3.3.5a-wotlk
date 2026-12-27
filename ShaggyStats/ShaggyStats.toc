@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyStats|cFF00FF00 v1.15|r
+## Title: ShaggyStats|cFF00FF00 v1.19|r
 ## Notes: Every stat on the character sheet at once, in a panel beside it: gear score, attributes, melee, ranged, spell and defenses. /sstats
 ## Author: Shaggy
-## Version: 1.15
+## Version: 1.19
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyStatsDB
 ## SavedVariablesPerCharacter: ShaggyStatsCharDB

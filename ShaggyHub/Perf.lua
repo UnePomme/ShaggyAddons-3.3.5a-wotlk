@@ -207,7 +207,6 @@ function H.PerfStop()
 	MeasureOff()
 	if Fill then Fill() end
 end
-function H.PerfRunning() return run and true or false end
 
 -- ------------------------------------------------------------------------------------------------
 -- a recording in words, to copy

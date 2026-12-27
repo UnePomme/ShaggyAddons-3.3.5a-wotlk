@@ -385,9 +385,12 @@ local function WindowDB()
 	return db
 end
 
+local later          -- the map could not be touched: once more after the fight
 function SM.MapWindow()
 	local map = rawget(_G, "WorldMapFrame")
 	if not map then return end
+	if InCombatLockdown() and map:IsProtected() then later = true return end
+	later = nil
 	local db, mode = WindowDB(), Mode()
 	-- (not one of the game's panels any more: those are placed by the game, and the large one hides the rest)
 	if map:GetAttribute("UIPanelLayout-enabled") ~= false then
@@ -544,6 +547,53 @@ local function Window()
 	end)
 	grip:SetScript("OnLeave", function() SM.Tip():Hide() end)
 end
+
+-- In a fight the game lets no addon move, size or close a frame that has a protected one on it, and the map has one: the
+-- blue areas of the quests. So those are taken off the map when a fight begins (the last moment it is allowed), and put
+-- back after it. The map can then be opened, moved and closed (Escape too) in a fight; only the blue areas are missing.
+local off
+local function Quiet() end
+local function AreasOff()
+	local areas = rawget(_G, "WorldMapBlobFrame")
+	if off or not areas or InCombatLockdown() then return end
+	off = { level = areas:GetFrameLevel(), shown = areas:IsShown() }
+	areas:SetParent(nil)
+	areas:ClearAllPoints()
+	-- (somewhere, out of sight: the game reckons with its middle)
+	areas:SetPoint("TOP", UIParent, "BOTTOM")
+	areas:Hide()
+	-- what the game wants done with them meanwhile is remembered
+	areas.Show = function() off.shown = true end
+	areas.Hide = function() off.shown = false end
+	areas.SetScale = function(_, scale) off.scale = scale end
+	areas.SetFrameLevel = Quiet
+end
+local function AreasOn()
+	local areas = rawget(_G, "WorldMapBlobFrame")
+	if not off or InCombatLockdown() then return end
+	local was = off
+	off = nil
+	areas.Show, areas.Hide, areas.SetScale, areas.SetFrameLevel = nil, nil, nil, nil
+	areas:SetParent(WorldMapFrame)
+	areas:ClearAllPoints()
+	areas:SetPoint("TOPLEFT", WorldMapDetailFrame, "TOPLEFT")
+	areas:SetFrameLevel(was.level)
+	if was.scale then areas:SetScale(was.scale) end
+	areas.xRatio = nil
+	if was.shown then
+		areas:Show()
+		local set = rawget(_G, "WORLDMAP_SETTINGS")
+		if set and set.selectedQuest and not set.selectedQuest.completed and set.selectedQuestId then areas:DrawQuestBlob(set.selectedQuestId, true) end
+	else areas:Hide() end
+end
+local fight = CreateFrame("Frame")
+fight:RegisterEvent("PLAYER_REGEN_DISABLED")
+fight:RegisterEvent("PLAYER_REGEN_ENABLED")
+fight:SetScript("OnEvent", function(_, event)
+	if event == "PLAYER_REGEN_DISABLED" then AreasOff() return end
+	AreasOn()
+	if later then SM.MapWindow() end
+end)
 
 -- the black the game puts behind the large map, from one side of the screen to the other
 function SM.Blackout()

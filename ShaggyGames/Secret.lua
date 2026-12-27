@@ -11,7 +11,7 @@
 ]]
 local SG = ShaggyGames
 local floor = math.floor
-local band, bxor, rshift, lshift = bit.band, bit.bxor, bit.rshift, bit.lshift
+local band, bxor, rshift = bit.band, bit.bxor, bit.rshift
 local W = 4294967296
 
 -- SHA-256 -----------------------------------------------------------------------------------------------

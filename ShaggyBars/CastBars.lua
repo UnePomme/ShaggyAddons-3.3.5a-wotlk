@@ -36,8 +36,6 @@ d.castpet = { enabled = true, p = "BOTTOM", rp = "BOTTOM", x = 0, y = 262, width
 d.swing = { enabled = true, p = "BOTTOM", rp = "BOTTOM", x = 0, y = 210, width = 260, height = 8, scale = 1 }
 d.mirror = { enabled = true, p = "TOP", rp = "TOP", x = 0, y = -120, width = 240, height = 16, scale = 1 }
 
-local function Fill(t, ...) t:SetVertexColor(...) end
-
 -- one bar: frame (border), status bar, icon, texts, spark
 local function MakeBar(name, parent)
 	local f = CreateFrame("Frame", name, parent or UIParent)
@@ -427,7 +425,6 @@ end
 function SB.BuildCastBars()
 	-- Quartz (the ShaggyAIO pack's module) draws cast bars too: two sets would show
 	if Quartz3 then
-		SB.castOff = true
 		SB.Print("Quartz is on, so ShaggyBars' cast bars stay off. Switch Quartz off in Shaggy_Hub (/shub) to use them.")
 		return
 	end

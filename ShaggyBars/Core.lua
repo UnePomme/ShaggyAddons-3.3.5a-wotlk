@@ -495,7 +495,6 @@ function SB.Unlock()
 	SB.Print("bars unlocked: drag them, /sbars lock when done.")
 end
 
-function SB.IsUnlocked() return unlocked end
 -- movers that come and go with a setting are looked at again
 function SB.RefreshMovers()
 	if not unlocked then return end

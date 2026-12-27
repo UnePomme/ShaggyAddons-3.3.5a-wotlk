@@ -359,7 +359,7 @@ local function QuestTip(self)
 	t:SetText(Q.Title(id))
 	local p = NearGiver(Q.Get(id))
 	if p then t:AddLine(p.who .. ", " .. p[1], 1, 1, 1) end
-	local s, why = Q.State(id)
+	local _, why = Q.State(id)
 	for _, r in ipairs(why or {}) do t:AddLine(r, 1, 0.45, 0.3) end
 	t:AddLine("Click: more, and its chain. Right-click: the arrow.", 0.6, 0.6, 0.6)
 	t:Show()

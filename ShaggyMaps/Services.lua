@@ -15,7 +15,7 @@ local P = ShaggyMapsPeople
 if not P then return end
 local S = {}
 SM.S = S
-local floor, sqrt, cos, sin = math.floor, math.sqrt, math.cos, math.sin
+local sqrt, cos, sin = math.sqrt, math.cos, math.sin
 local GREY = "|cff9c9c9c"
 local NAME, TITLE, SIDE, KIND, KEY, RANK = 1, 2, 3, 4, 5, 6
 

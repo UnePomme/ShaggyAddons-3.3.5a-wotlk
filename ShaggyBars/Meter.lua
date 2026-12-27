@@ -272,9 +272,6 @@ local function Paint()
 	local wideRank = 0
 	for _, r in ipairs(rows) do if r.data then wideRank = max(wideRank, r.rank:GetStringWidth() or 0) end end
 	local xName = 4 + wideRank
-	-- never narrower than the place in the list and one number need (the amount a second if it shows, else the total)
-	local need = floor(10 + xName + (wideB > 0 and wideB or wideA) + 4 + 0.5)
-	bar.needW = need
 	local wide = c.w or 220
 	if wide ~= bar.wideNow then
 		bar.wideNow = wide

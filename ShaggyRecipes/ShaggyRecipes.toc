@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyRecipes|cFF00FF00 v1.30|r
+## Title: ShaggyRecipes|cFF00FF00 v1.34|r
 ## Notes: Every recipe a vendor sells and where to buy it (with a pin on the map), and help with levelling a profession beside its window. /srecipes
 ## Author: Shaggy
-## Version: 1.30
+## Version: 1.34
 ## OptionalDeps: !Shaggy_Core, ShaggyTooltips, ShaggyAuctions
 ## SavedVariables: ShaggyRecipesDB
 

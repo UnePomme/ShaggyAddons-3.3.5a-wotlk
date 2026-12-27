@@ -817,6 +817,9 @@ local function Create()
 				if IsShiftKeyDown() then
 					GameTooltip:Hide()
 					StaticPopup_Show("SHAGGYMESSENGER_FORGET", NameText(self.name), nil, self.name)
+				elseif self.name ~= SME.MENTIONS and self.name ~= SME.me and FriendsFrame_ShowDropdown then
+					GameTooltip:Hide()
+					FriendsFrame_ShowDropdown(self.name, 1)
 				end
 			else
 				Select(self.name)
@@ -839,7 +842,7 @@ local function Create()
 			if talk and talk.last then GameTooltip:AddLine("Last line: " .. date("%b %d, %H:%M", talk.last), 0.7, 0.7, 0.7) end
 			local has = SME.PeerText(self.name)
 			if has then GameTooltip:AddLine("Runs " .. has, 0.4, 0.8, 1) end
-			GameTooltip:AddLine("Shift-click: who is that.", 0.6, 0.6, 0.6)
+			GameTooltip:AddLine("Right-click: invite, ignore. Shift-click: who is that.", 0.6, 0.6, 0.6)
 			GameTooltip:AddLine("Shift + right-click: forget this conversation (it asks first).", 0.6, 0.6, 0.6)
 			GameTooltip:Show()
 		end)

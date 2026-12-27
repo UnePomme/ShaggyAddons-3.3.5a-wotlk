@@ -309,7 +309,7 @@ local function WindowUpdate()
 		if c.hideKey then c:SetChecked(not char.hide[c.hideKey]) else c:SetChecked(db[c.key] and true or false) end
 	end
 	for _, c in ipairs(cells) do
-		local name, icon, known = Spell(c.spell)
+		local _, icon, known = Spell(c.spell)
 		local chosen = Picked(c.entry)
 		if known then
 			c.icon:SetTexture(icon)

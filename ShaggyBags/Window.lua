@@ -6,7 +6,6 @@ SB.windows = {}
 local floor = math.floor
 SB.SIZE_MIN, SB.SIZE_MAX = 20, 64
 local EMPTY = [[Interface\PaperDoll\UI-Backpack-EmptySlot]]
-local WHITE = [[Interface\Buttons\WHITE8X8]]
 local nButtons = 0
 
 -- ------------------------------------------------------------------------------------------------
@@ -125,13 +124,15 @@ local function IsRed(fs)
 	return type(r) == "number" and r > 0.9 and g < 0.2 and b < 0.2
 end
 
-local function CannotUse(bag, slot, link)
+local function CannotUse(bag, slot, link, tab)
 	if not link then return false end
 	local known = cannot[link]
 	if known ~= nil then return known end
 	scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
 	scanTip:ClearLines()
-	if bag == -1 then
+	if tab then
+		scanTip:SetGuildBankItem(tab, slot)
+	elseif bag == -1 then
 		scanTip:SetInventoryItem("player", BankButtonIDToInvSlotID(slot))
 	else
 		scanTip:SetBagItem(bag, slot)
@@ -154,10 +155,11 @@ for _, e in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN
 	SB.On(e, ForgetUsable)
 end
 
-local function Marks(b, link, quality, bag, slot)
+-- (tab: of the guild bank, which has no bag)
+local function Marks(b, link, quality, bag, slot, tab)
 	local db = SB.DB()
-	local name, _, q, ilvl, _, kind, _, _, equip = nil, nil, quality, nil, nil, nil, nil, nil, nil
-	if link then name, _, q, ilvl, _, kind, _, _, equip = GetItemInfo(link) end
+	local q, ilvl, kind, equip, _
+	if link then _, _, q, ilvl, _, kind, _, _, equip = GetItemInfo(link) end
 	q = quality or q
 	if db.quality and link and q and q >= 2 then
 		local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
@@ -179,7 +181,7 @@ local function Marks(b, link, quality, bag, slot)
 		b.level:SetText("")
 	end
 	if db.newGlow and bag and glowing[bag .. ":" .. slot] and link then b.glow:Show() else b.glow:Hide() end
-	if db.unusable and bag and link and CannotUse(bag, slot, link) then b.red:Show() else b.red:Hide() end
+	if db.unusable and (bag or tab) and link and CannotUse(bag, slot, link, tab) then b.red:Show() else b.red:Hide() end
 end
 
 local function LiveEnter(self)
@@ -253,8 +255,8 @@ local function Button(parent, text, w, onClick, tip)
 end
 
 function Window:Create()
-	local isBank = self.kind == "bank"
-	local f = CreateFrame("Frame", isBank and "ShaggyBagsBank" or "ShaggyBagsBags", UIParent)
+	local isBank, isGuild = self.kind == "bank", self.kind == "guild"
+	local f = CreateFrame("Frame", isBank and "ShaggyBagsBank" or isGuild and "ShaggyBagsGuild" or "ShaggyBagsBags", UIParent)
 	self.frame = f
 	f:SetFrameStrata("HIGH")
 	f:SetToplevel(true)
@@ -278,6 +280,7 @@ function Window:Create()
 	f:SetScript("OnHide", function()
 		if self.kind == "bags" then seen = CountNow() wipe(glowing) end
 		if self.kind == "bank" and SB.atBank then CloseBankFrame() end
+		if self.Closed then self:Closed() end
 		self.viewing = nil
 	end)
 
@@ -291,7 +294,7 @@ function Window:Create()
 	self.who:SetScript("OnClick", function(_, mouse) self:NextChar(mouse == "RightButton" and -1 or 1) end)
 	self.who:SetScript("OnEnter", function(b)
 		GameTooltip:SetOwner(b, "ANCHOR_TOP")
-		GameTooltip:AddLine("Click: your other characters' " .. (isBank and "bank" or "bags") .. " (right-click goes back)", 1, 1, 1, true)
+		GameTooltip:AddLine(isGuild and "Away from the guild bank: click for another guild whose bank you have seen" or "Click: your other characters' " .. (isBank and "bank" or "bags") .. " (right-click goes back)", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	self.who:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -318,10 +321,12 @@ function Window:Create()
 	self.searchHint:SetText("Search (q:rare  ilvl>200)")
 	self.search:SetScript("OnEditFocusGained", function() self.searchHint:Hide() end)
 	self.search:SetScript("OnEditFocusLost", function(eb) if (eb:GetText() or "") == "" then self.searchHint:Show() end end)
-	self.sort = Button(f, "Sort", 60, function() if SB.Sort then SB.Sort(isBank and SB.BANK or SB.BAGS) end end,
+	self.sort = Button(f, "Sort", 60, function()
+		if isGuild then SB.SortGuild(self:Tab()) elseif SB.Sort then SB.Sort(isBank and SB.BANK or SB.BAGS) end
+	end, isGuild and "Sorts this tab: stacks what can be stacked, then by kind, quality, item level and name. It takes a while; click again to stop. It shows in no log and costs no withdrawals." or
 		"Stack what can be stacked, then sort by kind, quality, item level and name. Special bags (soul, herb...) are left alone.")
 	-- in the bank Sort sits beside the search; in your bags Keys does, and Sort is at the bottom (below)
-	if isBank then
+	if isBank or isGuild then
 		self.sort:SetPoint("TOPRIGHT", -12, -31)
 		self.search:SetPoint("RIGHT", self.sort, "LEFT", -8, 0)
 	end
@@ -349,6 +354,8 @@ function Window:Create()
 			end
 		end, "The next bank bag slot (the game asks to confirm the price).")
 		self.buy:SetPoint("BOTTOM", f, "BOTTOM", 0, 14)     -- (its lower edge level with the texts beside it)
+	elseif isGuild then
+		self:Parts()
 	else
 		self.keys = Button(f, "Keys", 60, function() self.showKeys = not self.showKeys self:Update() end, "Show or hide the keyring.")
 		self.keys:SetPoint("TOPRIGHT", -12, -31)
@@ -402,12 +409,13 @@ function Window:Create()
 				bestCols, bestSize, bestOff = cols, size, off
 			end
 		end
-		local colKey, sizeKey = isBank and "bankColumns" or "columns", isBank and "bankSize" or "size"
+		local colKey = isBank and "bankColumns" or isGuild and "guildColumns" or "columns"
+		local sizeKey = isBank and "bankSize" or isGuild and "guildSize" or "size"
 		-- the window itself follows the mouse (the slots take the biggest size that fits, in its middle). With
 		-- "follows the mouse" off it is as it was: the window is only ever as large as its slots.
 		if db.freeResize ~= false then
 			db.free = db.free or {}
-			db.free[self.kind] = { floor(math.max(300, w + 24)), floor(math.max(120, h + (self.top or 58) + 44)) }
+			db.free[self.kind] = { floor(math.max(self.least or 300, w + 24)), floor(math.max(120, h + (self.top or 58) + 44)) }
 		end
 		if db[colKey] ~= bestCols or db[sizeKey] ~= bestSize then
 			db[colKey], db[sizeKey] = bestCols, bestSize
@@ -646,7 +654,7 @@ function Window:Fit()
 	local f, geo = self.frame, self.geo
 	if not f or not geo then return end
 	local gw, gh, top = geo[1], geo[2], geo[3]
-	local w, h = math.max(gw + 24, 300), top + gh + 44
+	local w, h = math.max(gw + 24, self.least or 300), top + gh + 44
 	local db = SB.DB()
 	local free = db.freeResize ~= false and db.free and db.free[self.kind]
 	local ox, oy = 0, 0
@@ -734,8 +742,11 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the two windows, and opening them
 -- ------------------------------------------------------------------------------------------------
+-- (what the guild bank's window, Guild.lua, is made of)
+SB.parts = { Window = Window, Decorate = Decorate, Marks = Marks, Matches = Matches, NewCached = NewCached, Button = Button, EMPTY = EMPTY }
+
 local function New(kind)
-	local w = setmetatable({ kind = kind }, Window)
+	local w = setmetatable({ kind = kind }, kind == "guild" and SB.GuildWindow or Window)
 	w:Create()
 	local pos = SB.DB().pos and SB.DB().pos[kind]
 	w.frame:ClearAllPoints()
@@ -821,7 +832,7 @@ end
 function SB.Changed(bag)
 	-- a size change (a bag put in or taken out) needs a new layout: compared on the next frame
 	for _, w in pairs(SB.windows) do
-		if w.frame:IsShown() and w.shown then
+		if w.frame:IsShown() and w.shown and w.kind ~= "guild" then
 			local n = 0
 			for _ in ipairs(w:Slots()) do n = n + 1 end
 			if n ~= #w.shown then pending.layout = true end

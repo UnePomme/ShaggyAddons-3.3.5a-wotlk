@@ -4,7 +4,7 @@
 	itself says when they are, and sets the numbers by that.
 ]]
 local SC = ShaggyCalendar
-local floor, abs = math.floor, math.abs
+local abs = math.abs
 local page, rows = nil, {}
 local MOST = 366
 
@@ -169,7 +169,7 @@ function SC.BuildDates(p, W, H)
 	end, "Sets the numbers by what your server tells the game's own calendar. Presents, New Year's Eve and Zul'Gurub are not in there.")
 	read:SetPoint("TOPLEFT", 320, -54)
 
-	local seen, n = {}, 0
+	local seen = {}
 	local list = {}
 	for _, e in ipairs(SC.EVENTS) do if not seen[e[1]] then seen[e[1]] = true list[#list + 1] = e end end
 	local half = math.ceil(#list / 2)

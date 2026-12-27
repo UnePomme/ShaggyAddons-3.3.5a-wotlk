@@ -37,7 +37,7 @@ local RAW_EXTRA = {
 	"_NPCScanOverlayOptions", "Scrap_AutoSell", "ShaggyCoreModules", "ShaggyCoreModulesChar", "ShaggyHubCharDB",
 }
 -- never copied: this is where the profiles themselves are kept
-local SKIP = { ShaggyProfileDB = true, ShaggyProfileDB = true, ShaggyProfileCharDB = true }
+local SKIP = { ShaggyProfileDB = true, ShaggyProfileCharDB = true }
 -- only put back on the character they were copied from (class spells, what that character has found)
 local SAME_CHARACTER = { HealBot_Config = true, _NPCScanOptionsCharacter = true }
 

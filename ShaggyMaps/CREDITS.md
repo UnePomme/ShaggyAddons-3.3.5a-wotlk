@@ -6,6 +6,7 @@
   - **TomTom** (by Cladhaire): an arrow that points to a place, and `/way`
   - **GatherMate** (by kagaro, xinhuan, nevcairiel and Ammo): nodes on the map and minimap
   - **Cromulent** (by phyber; after Cartographer_ZoneInfo by ckknight): a zone's levels, fishing skill and dungeons
+  - **Mapster** (by nevcairiel): the map as a window, also in a fight
   - **Atlas** (by Dan Gilbert): maps of dungeons (see below for its pictures and their key)
   - **AtlasLoot** (by Hegarol and others): what bosses drop. None of its lists is used: what drops, and how often,
     is made from the server's own data by `build-loot.py`.

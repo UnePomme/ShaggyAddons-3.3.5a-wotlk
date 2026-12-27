@@ -15,7 +15,7 @@ local D = ShaggyMapsQuests
 if not D then return end
 local Q = {}
 SM.Q = Q
-local floor, max, min, sqrt, cos, sin = math.floor, math.max, math.min, math.sqrt, math.cos, math.sin
+local floor, max, cos, sin = math.floor, math.max, math.cos, math.sin
 local GREY = "|cff9c9c9c"
 
 -- ------------------------------------------------------------------------------------------------

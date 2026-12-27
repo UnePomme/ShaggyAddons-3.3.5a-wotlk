@@ -38,6 +38,17 @@ local function StandingsReadable()
 	return good >= 2
 end
 
+-- The game's own window for comparing achievements hears the answer as well, and stumbles over it when it was never opened.
+-- So it does not listen while the question is ours (unless it is open).
+local deaf
+local function Deafen()
+	local f = rawget(_G, "AchievementFrameComparison")
+	if f and not deaf and not f:IsVisible() then deaf = f f:UnregisterEvent("INSPECT_ACHIEVEMENT_READY") end
+end
+local function Hear()
+	if deaf then deaf:RegisterEvent("INSPECT_ACHIEVEMENT_READY") deaf = nil end
+end
+
 local function Take(them)
 	for id = 1, LAST do
 		local ok, done, month, day, year = pcall(GetAchievementComparisonInfo, id)
@@ -76,8 +87,10 @@ function SJ.OpenTheirs(unit)
 	end
 	SJ.them = them
 	if ClearAchievementComparisonUnit then ClearAchievementComparisonUnit() end
+	Deafen()
 	SetAchievementComparisonUnit(unit)
 	SJ.Later("theirs", 6, function()
+		Hear()
 		if SJ.them == them and them.state == "asking" then them.state = "silent" SJ.Refresh() end
 	end)
 	SJ.Open(4, true)

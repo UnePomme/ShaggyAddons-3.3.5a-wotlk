@@ -4,7 +4,7 @@
 	right-click to take one back (with Shift: as many as go).
 ]]
 local ST = ShaggyTalents
-local floor, max, min = math.floor, math.max, math.min
+local max, min = math.max, math.min
 
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local CELL, ICON, COLS = 44, 34, 4
@@ -330,7 +330,6 @@ local function BuildTrees()
 		end
 		trees[tab] = f
 	end
-	win.treeW, win.treeH = w, h
 	return true
 end
 
@@ -423,7 +422,7 @@ local function PaintBar()
 		Layout({ "apply", "copy", "share", "clear" })
 		bar.apply:SetText(done and "Stop" or "Apply")
 		local total = ST.Total(plan)
-		local queue, missing, extra = ST.Queue(plan)
+		local _, missing, extra = ST.Queue(plan)
 		local s = ("Points %d / %d"):format(total, ST.MAX_POINTS)
 		if total > 0 then s = s .. ("   level %d"):format(total + 9) end
 		if done then s = ("Spending %d / %d ..."):format(done, of)

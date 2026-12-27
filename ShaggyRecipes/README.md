@@ -1,4 +1,4 @@
-# ShaggyRecipes 1.30
+# ShaggyRecipes 1.34
 
 The recipes vendors sell: which you can learn, who sells them, and where they stand.
 For World of Warcraft 3.3.5a (English game client: professions, zones and reputations are matched by name).

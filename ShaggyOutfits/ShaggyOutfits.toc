@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyOutfits|cFF00FF00 v1.48|r
+## Title: ShaggyOutfits|cFF00FF00 v1.52|r
 ## Notes: Sets of gear to change into with one click, and by themselves when you change spec or enter a battleground. /soutfit
 ## Author: Shaggy
-## Version: 1.48
+## Version: 1.52
 ## OptionalDeps: !Shaggy_Core, ShaggyTalents, ShaggyTooltips
 ## SavedVariables: ShaggyOutfitsDB
 ## SavedVariablesPerCharacter: ShaggyOutfitsCharDB
