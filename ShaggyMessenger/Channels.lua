@@ -23,7 +23,8 @@ end
 -- The channel of ShaggyGames. That addon says hello in it with lines of its own ("SG HI ..."), which are never shown.
 -- With its tab off it is left alone altogether: no tab, no history.
 local GAMES, GAMES_KEY = "ShaggyGames", "CH:shaggygames"
-local function Quiet(key) return key == GAMES_KEY and not SME.DB().gamesTab end
+-- (the channel of ShaggyAnalytics, in which nothing is said, never has one)
+local function Quiet(key) return key == "CH:shaggydata" or key == GAMES_KEY and not SME.DB().gamesTab end
 SME.chatUnread = {}        -- key -> lines not seen (guild, party and raid only: channels are too busy for that)
 local said = {}            -- "author\ntext" -> when (the same line again in a channel is left out)
 
@@ -71,7 +72,7 @@ function SME.ChatTabs()
 	for _, key in ipairs(left) do
 		if SME.DB().keepLeft and #logs[key] > 0 and not Quiet(key) then
 			tabs[#tabs + 1] = { key = key, label = names[key] or key:sub(4), kind = "LEFT", name = names[key] or key:sub(4) }
-		elseif not SME.moving then
+		else
 			logs[key] = nil
 		end
 	end
@@ -298,7 +299,7 @@ end)
 
 local way           -- which of the two ways below this server answers: "roster" or "list" (nil: not known yet)
 local function Ask(key)
-	if SME.moving or GetTime() - (askedAt[key] or -99) < 30 then return end
+	if GetTime() - (askedAt[key] or -99) < 30 then return end
 	local number, name = NumberOfKey(key)
 	if not number then return end
 	askedAt[key], fresh[key] = GetTime(), true
@@ -433,213 +434,18 @@ tinsert(SME.onLogin, function()
 	SME.After(12, function() SME.GamesTab() end)
 end)
 
--- ------------------------------------------------------------------------------------------------
--- the channels in a fixed order (a setting). The game gives a channel the first free number when it is joined and
--- brings it back on that number from then on. So those on a wrong number are left and joined again one
--- by one; a number whose channel is not there is held by a channel of our own until the end.
--- The first time on a character the missing ones are joined; one you leave after that stays left. LookingForGroup and
--- GuildRecruitment have no number here, as they are often not to be had (the first, on some servers, only while you use
--- the dungeon finder, the second only without a guild): they are never joined by us, and go behind the others when
--- they are on one of these numbers.
--- ------------------------------------------------------------------------------------------------
-local ORDER = { "General", "Trade", "LocalDefense", GAMES, "World" }
-local EXTRA = { "LookingForGroup", "GuildRecruitment" }
-local GAMES_AT, WORLD_AT, HOLD = 4, 5, "ShaggyHold"
-local PLACE = {}
-for i, name in ipairs(ORDER) do PLACE[name:lower()] = i end
-for i, name in ipairs(EXTRA) do PLACE[name:lower()] = #ORDER + i end
-local quietUntil, gaveUp, saidCity = 0, false, false
-
-local function Base(name) return ((name or ""):gsub("%s+%-.*$", "")):lower() end
--- number -> the channel's name in small letters, without the zone; and the other way round
-local function Now()
-	local at, of = {}, {}
-	local ch = { GetChannelList() }
-	for i = 1, #ch, 2 do
-		local n = tonumber(ch[i])
-		if n and type(ch[i + 1]) == "string" then
-			local b = Base(ch[i + 1])
-			at[n], of[b] = ch[i + 1], n
-		end
-	end
-	return at, of
-end
-local function Is(name) local _, of = Now() return of[name:lower()] end
-
--- calls `go` once `ready` says yes, or `late` after `tries` looks (0.4 seconds apart)
-local function When(ready, go, late, tries)
-	SME.After(0.4, function()
-		if ready() then go() elseif tries <= 0 then late() else When(ready, go, late, tries - 1) end
-	end)
-end
-
-local function PutAway(name)
-	for i = 1, NUM_CHAT_WINDOWS or 7 do
-		local cf = _G["ChatFrame" .. i]
-		if cf and ChatFrame_RemoveChannel then ChatFrame_RemoveChannel(cf, name) end
-	end
-end
-
-function SME.Order(again)
-	if again then gaveUp = false end
-	if not SME.DB().channelOrder or SME.moving or gaveUp then return end
-	local store = SME.Store()
-	local first = not store.channelsSet
-	local at, of = Now()
-	-- which are wanted: those that are there, and the first time the others as well
-	local want, start, city, news = {}, nil, nil, nil
-	for k, name in ipairs(ORDER) do
-		local there = of[name:lower()]
-		want[k] = there or first and (k ~= GAMES_AT or SME.DB().gamesTab)
-		if want[k] and there ~= k then
-			start = start or k
-			if k <= 3 then city = true end
-			if k ~= GAMES_AT then news = true end
-		end
-	end
-	if not start then store.channelsSet = true return end
-	-- the game's own ones are put in order in a city, where all of them can be joined
-	if city and not of.trade and not (first and IsResting()) then
-		if not saidCity then saidCity = true SME.Print("your channels are put in order the next time you are in a city.") end
-		return
-	end
-	-- a channel of your own on one of the numbers: it may have a password, so it is never touched
-	for k = start, #ORDER do
-		if want[k] and at[k] and not PLACE[Base(at[k])] then
-			gaveUp = true
-			SME.Print("the channels stay as they are: " .. k .. " is taken by " .. at[k] .. ". Leave it (/leave " .. k .. ") and /reload to have them put in order.")
-			return
-		end
-	end
-
-	SME.moving = true
-	quietUntil = GetTime() + 90
-	-- the chat windows each of them shows in
-	local shown = {}
-	for i = 1, NUM_CHAT_WINDOWS or 7 do
-		local list = { GetChatWindowChannels(i) }
-		for j = 1, #list, 2 do
-			local b = Base(type(list[j]) == "string" and list[j] or "")
-			if PLACE[b] then shown[b] = shown[b] or {} shown[b][i] = true end
-		end
-	end
-	local was, held, lost, wrong, noLfg = of, {}, {}, false, false
-
-	local function Done()
-		for _, h in ipairs(held) do LeaveChannelByName(h) end
-		SME.moving = nil
-		quietUntil = GetTime() + 3
-		store.channelsSet = true
-		if wrong then gaveUp = true end
-		-- (only the games channel moved: that is so at many a login, and not worth a word)
-		if news then
-			SME.Print(wrong and "the channels could not all be put in order: the game gave out other numbers." or "your channels are in order.")
-		end
-		if #lost > 0 then SME.Print("not let back in: " .. table.concat(lost, ", ") .. ". Type /join and the name to try again.") end
-		if noLfg then SME.Print("LookingForGroup did not let you back in. Some servers only do while you are using the Dungeon Finder: queue first, then type /join LookingForGroup.") end
-		RosterChanged()
-	end
-
-	-- one of our own on number k, if that is free
-	local function Hold(k, go)
-		local name = HOLD .. k
-		JoinTemporaryChannel(name)
-		When(function() return Is(name) end, function()
-			if Is(name) == k then held[#held + 1] = name go() return end
-			-- (k is kept by the game for a channel you are not in just now, as Trade outside a city)
-			LeaveChannelByName(name)
-			When(function() return not Is(name) end, go, go, 8)
-		end, go, 8)
-	end
-
-	-- back into the chat windows it was in; a new one into the first
-	local function Windows(name)
-		local b = name:lower()
-		for i = 1, NUM_CHAT_WINDOWS or 7 do
-			local cf = _G["ChatFrame" .. i]
-			if cf then
-				local on = shown[b] and shown[b][i] or not was[b] and i == 1
-				ChatFrame_RemoveChannel(cf, name)
-				if on then ChatFrame_AddChannel(cf, name) end
-			end
-		end
-	end
-	local Step
-	local function Joined(k, name)
-		if Is(name) ~= k then wrong = true end
-		if k == GAMES_AT then PutAway(name) else Windows(name) end
-		Step(k + 1)
-	end
-	-- what stood in the way, behind the others again
-	local behind = {}
-	local function Extra(i)
-		local name = behind[i]
-		if not name then Done() return end
-		JoinPermanentChannel(name, nil, DEFAULT_CHAT_FRAME:GetID(), 1)
-		When(function() return Is(name) end, function()
-			Windows(name)
-			Extra(i + 1)
-		end, function()
-			if name == "LookingForGroup" then noLfg = true else lost[#lost + 1] = name end
-			Extra(i + 1)
-		end, 8)
-	end
-	Step = function(k)
-		if k > #ORDER then Extra(1) return end
-		local there = Now()
-		if there[k] then Step(k + 1) return end
-		-- (World as you had it written)
-		local name = k == WORLD_AT and of.world and at[of.world] or ORDER[k]
-		if k < start or not want[k] then
-			-- nothing to come after it: no need to hold it
-			local more
-			for j = k + 1, #ORDER do if want[j] and not there[j] then more = true end end
-			if behind[1] then more = true end
-			if more then Hold(k, function() Step(k + 1) end) else Step(k + 1) end
-			return
-		end
-		if k == GAMES_AT then JoinTemporaryChannel(name) else JoinPermanentChannel(name, nil, DEFAULT_CHAT_FRAME:GetID(), 1) end
-		When(function() return Is(name) end, function() Joined(k, name) end, function()
-			if was[name:lower()] then lost[#lost + 1] = name end
-			Hold(k, function() Step(k + 1) end)
-		end, 8)
-	end
-
-	-- out with those on a wrong number, and what is in their way
-	local out = {}
-	for n, full in pairs(at) do
-		local p = PLACE[Base(full)]
-		if p and (p <= #ORDER and p ~= n or p > #ORDER and n <= #ORDER) then
-			out[#out + 1] = Base(full)
-			if p > #ORDER then behind[#behind + 1] = EXTRA[p - #ORDER] end
-			LeaveChannelByName(tostring(n))
-		end
-	end
-	local function Gone()
-		for _, b in ipairs(out) do if Is(b) then return false end end
-		return true
-	end
-	When(Gone, function() Step(1) end, function() wrong = true Done() end, 20)
-end
-
--- (the leaving and joining is not news)
-local function HideMoving(self, event, msg, sender, _, where, _, _, _, _, channelName)
-	if GetTime() > quietUntil then return end
-	local c = Base((type(channelName) == "string" and channelName ~= "" and channelName or type(where) == "string" and where or ""):gsub("^%d+%.%s*", ""))
-	if PLACE[c] or c:find("^" .. HOLD:lower()) then return true end
-end
 -- A server can say no to a channel for a reason this game has no words for (LookingForGroup for someone who is not
 -- using the dungeon finder): its chat then runs into an error. Said here instead, once for all the chat windows.
 -- Only when you asked to join (the game tries your old channels by itself at every login, also ones you cannot be in).
 local saidNo, askedJoin = {}, -99
 if hooksecurefunc then
 	for _, fn in ipairs({ "JoinPermanentChannel", "JoinChannelByName", "JoinTemporaryChannel" }) do
-		if rawget(_G, fn) then hooksecurefunc(fn, function() if not SME.moving then askedJoin = GetTime() end end) end
+		if rawget(_G, fn) then hooksecurefunc(fn, function() askedJoin = GetTime() end) end
 	end
 end
 local function NoWords(self, event, what, _, _, where, _, _, _, _, channelName)
 	if type(what) ~= "string" or rawget(_G, "CHAT_" .. what .. "_NOTICE") or rawget(_G, "CHAT_" .. what .. "_NOTICE_BN") then return end
-	if not SME.moving and GetTime() - askedJoin < 10 and GetTime() - (saidNo[what] or -9) > 1 then
+	if GetTime() - askedJoin < 10 and GetTime() - (saidNo[what] or -9) > 1 then
 		saidNo[what] = GetTime()
 		local name = type(channelName) == "string" and channelName ~= "" and channelName or type(where) == "string" and where ~= "" and where or "that channel"
 		SME.Print(what == "NOT_IN_LFG" and "this server only lets you into LookingForGroup while you are using the Dungeon Finder. Queue first, then type /join LookingForGroup."
@@ -647,21 +453,10 @@ local function NoWords(self, event, what, _, _, where, _, _, _, _, channelName)
 	end
 	return true
 end
-local function Soon(s) SME.After(s, function() SME.Order() end) end
 tinsert(SME.onLogin, function()
 	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", NoWords)
-	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", HideMoving)
-	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_JOIN", HideMoving)
-	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_LEAVE", HideMoving)
-	Soon(15)
-end)
--- one of them joined later on, or a city entered
-SME.On("CHAT_MSG_CHANNEL_NOTICE", function(what, _, _, _, _, _, _, _, channelName)
-	if (what == "YOU_JOINED" or what == "YOU_CHANGED") and type(channelName) == "string" and PLACE[Base(channelName)]
-		and not SME.moving and GetTime() > quietUntil then
-		quietUntil = GetTime()          -- (one look for a handful of them)
-		Soon(4)
-	end
+	-- (settings of the channel order, which is no more)
+	SME.DB().channelOrder, SME.Store().channelsSet = nil, nil
 end)
 
 -- kept through a /reload: saved when the interface goes down, put back when it comes up within ten minutes

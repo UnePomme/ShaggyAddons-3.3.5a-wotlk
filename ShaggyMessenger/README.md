@@ -1,4 +1,4 @@
-# ShaggyMessenger 1.138
+# ShaggyMessenger 1.140
 
 Whispers in a messenger window, a tidier chat, and chat sounds. Open it with `/sme`; `/sme Name` starts a whisper;
 `/sme options` (or the gear in the window) opens the settings. People call it SME for short.
@@ -32,13 +32,6 @@ without. What was learned is kept for a month.
 to find someone for a game (click a name to whisper). The messenger joins it by itself, with or without the
 ShaggyGames addon, and what is said there shows only in the messenger. Right-click the tab, or untick it in the
 settings, to put it away.
-
-**Channels in order.** General 1, Trade 2, LocalDefense 3, ShaggyGames 4, World 5.
-Channels on another number are left and joined again (in a city, where all of them can be joined). The first time on a
-character the missing ones are joined too; one you leave after that stays left. LookingForGroup and
-GuildRecruitment go behind these, if you are in them. A channel of your own on one of these numbers is never
-touched; the messenger says so and leaves everything as it is. "Keep my channels in order" in the settings (on by
-default) switches this off.
 
 **Who has it.** The messenger shows who else runs ShaggyMessenger or WIM (an "S" or "W" in the list, a line under the
 name, a line in their tooltip, and `/sme who`), and "... is typing" for them. They see you typing as well, unless

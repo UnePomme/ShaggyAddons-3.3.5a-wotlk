@@ -1,0 +1,11 @@
+## Interface: 30300
+## Title: ShaggyAnalytics|cFF00FF00 v1.3|r
+## Notes: How you use the Shaggy addons: windows, commands, settings changed, errors, memory. Can send it to their maker, if you tick that. /sanalytics
+## Author: Shaggy
+## Version: 1.3
+## SavedVariables: ShaggyAnalyticsDB
+
+skin\ShaggySkin.lua
+Stats.lua
+Share.lua
+Page.lua

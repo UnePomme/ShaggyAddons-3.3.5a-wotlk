@@ -17,6 +17,7 @@ M.DATA = {
 	ShaggyBagsDB = { "realms", "guilds" },
 	ShaggyBarsDB = { "plateNames", "plateCount" },
 	ShaggyBarsCharDB = { "savedButtons" },
+	ShaggyAnalyticsDB = { "stats", "send", "statsChar" },
 	ShaggyBuffsDB = {},
 	ShaggyBuffsCharDB = {},
 	ShaggyCalendarDB = { "realms", "notes" },

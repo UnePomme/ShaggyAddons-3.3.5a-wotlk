@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyAuctions|cFF00FF00 v1.48|r
+## Title: ShaggyAuctions|cFF00FF00 v1.49|r
 ## Notes: Auction house: full scan, search and deals, sell with suggested prices, cancel undercut. /sah
 ## Author: Shaggy
-## Version: 1.48
+## Version: 1.49
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyAuctionsDB
 

@@ -200,7 +200,8 @@ local function Channels()
 	local ch = { GetChannelList() }
 	for i = 1, #ch, 2 do
 		-- (not a channel an addon keeps for itself)
-		if tonumber(ch[i]) and tostring(ch[i + 1]):lower() ~= "shaggygames" then add("CHANNEL", tonumber(ch[i])) end
+		local name = tostring(ch[i + 1]):lower()
+		if tonumber(ch[i]) and name ~= "shaggygames" and name ~= "shaggydata" then add("CHANNEL", tonumber(ch[i])) end
 	end
 	return list
 end

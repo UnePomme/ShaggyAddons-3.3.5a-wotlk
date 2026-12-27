@@ -1,4 +1,4 @@
-# ShaggyMaps 1.75
+# ShaggyMaps 1.76
 
 What the map does not tell you. For World of Warcraft 3.3.5a.
 

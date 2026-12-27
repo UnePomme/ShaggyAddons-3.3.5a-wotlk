@@ -1,4 +1,4 @@
-# ShaggyProfile 1.41
+# ShaggyProfile 1.42
 
 One profile name for the whole interface: the settings of the Shaggy addons, addons with profiles (Bartender4, Quartz,
 Prat and the like), and the game's own (options, key bindings, macros, chat windows). Open it with `/sprofile`.

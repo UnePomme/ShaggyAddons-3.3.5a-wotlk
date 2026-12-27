@@ -22,7 +22,8 @@ To update, replace the folders with the new ones. Your settings are kept by the 
 |---|---|---|---|
 | [ShaggyAccounting](#shaggyaccounting) | 1.44 | `/sacc` | Sales, purchases and gold over time |
 | [ShaggyAlert](#shaggyalert) | 1.17 | `/salert` | Warns you of bad ground and of rare creatures |
-| [ShaggyAuctions](#shaggyauctions) | 1.48 | `/sah` | Auction house: scan, search, sell |
+| [ShaggyAnalytics](#shaggyanalytics) | 1.3 | `/sanalytics` | How you use these addons |
+| [ShaggyAuctions](#shaggyauctions) | 1.49 | `/sah` | Auction house: scan, search, sell |
 | [ShaggyBags](#shaggybags) | 1.74 | `/sbags` | All bags in one window |
 | [ShaggyBars](#shaggybars) | 1.135 | `/sbars` | Action bars, orbs, frames, nameplates |
 | [ShaggyBuffs](#shaggybuffs) | 1.24 | `/sbuffs` | Class and group buffs |
@@ -30,15 +31,15 @@ To update, replace the folders with the new ones. Your settings are kept by the 
 | [ShaggyDisenchant](#shaggydisenchant) | 1.47 | `/sde` | Disenchant, mill and prospect |
 | [ShaggyGames](#shaggygames) | 1.14 | `/sgames` | Board and card games |
 | [ShaggyGuild](#shaggyguild) | 1.20 | `/sguild` | Guild roster, ranks, history, recruiting |
-| [ShaggyHub](#shaggyhub) | 1.36 | `/shaggyhub` | One window for all addons |
+| [ShaggyHub](#shaggyhub) | 1.37 | `/shaggyhub` | One window for all addons |
 | [ShaggyJournal](#shaggyjournal) | 1.31 | `/sj` | Collections, reputations, characters |
 | [ShaggyLoot](#shaggyloot) | 1.36 | `/sloot` | Looting, rolls, vendors, junk |
 | [ShaggyMacro](#shaggymacro) | 1.48 | `/smacro` | Long macros and sequences |
 | [ShaggyMail](#shaggymail) | 1.31 | `/smail` | A quicker mailbox |
-| [ShaggyMaps](#shaggymaps) | 1.75 | `/smaps` | Quests, places and dungeon maps |
-| [ShaggyMessenger](#shaggymessenger) | 1.138 | `/sme` | Whispers and chat in tabs |
+| [ShaggyMaps](#shaggymaps) | 1.76 | `/smaps` | Quests, places and dungeon maps |
+| [ShaggyMessenger](#shaggymessenger) | 1.140 | `/sme` | Whispers and chat in tabs |
 | [ShaggyOutfits](#shaggyoutfits) | 1.52 | `/soutfit` | Gear sets and looks |
-| [ShaggyProfile](#shaggyprofile) | 1.41 | `/sprofile` | Save and load the whole interface |
+| [ShaggyProfile](#shaggyprofile) | 1.42 | `/sprofile` | Save and load the whole interface |
 | [ShaggyRecipes](#shaggyrecipes) | 1.34 | `/srecipes` | Recipes and levelling professions |
 | [ShaggyStats](#shaggystats) | 1.19 | `/sstats` | Every stat at once |
 | [ShaggyTalents](#shaggytalents) | 1.20 | `/stalents` | Talent trees and builds |
@@ -68,6 +69,16 @@ A sound, and a flash at the edge of the screen, the moment you stand in somethin
 <img src="images/ShaggyAlert.png" width="504" alt="ShaggyAlert">
 
 [More about ShaggyAlert](ShaggyAlert/README.md)
+
+### ShaggyAnalytics
+
+How you use these addons: windows opened and for how long, commands, settings changed, errors and memory, for today, the last seven days or all time. Open it with `/sanalytics`.
+
+The numbers stay on your computer unless you tick **Send Analytics**, which is off to begin with. [What is sent, and what is not](ShaggyAnalytics/README.md#send-analytics)
+
+<img src="images/ShaggyAnalytics.png" width="800" alt="ShaggyAnalytics">
+
+[More about ShaggyAnalytics](ShaggyAnalytics/README.md)
 
 ### ShaggyAuctions
 

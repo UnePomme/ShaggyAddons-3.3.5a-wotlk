@@ -159,8 +159,6 @@ local function Create()
 	Check(win, x, y, "folderTabs", "Folder tabs that share the room", "The more there are, the narrower they get, with long names cut off (...). Off: the tabs are buttons, and those that do not fit are under \"More\".") y = y + step
 	local g = Check(win, x, y, "gamesTab", "ShaggyGames channel, with who is in it", "A tab for the channel where players look for someone to play a game with (ShaggyGames), and at its left everyone who is in it. The channel is joined by itself. Off: no tab, and without ShaggyGames the channel is left.") y = y + step
 	g:HookScript("OnClick", function() if SME.GamesTab then SME.GamesTab(SME.DB().gamesTab) end end)
-	local w5 = Check(win, x, y, "channelOrder", "Keep my channels in order", "1 General, 2 Trade, 3 LocalDefense, 4 ShaggyGames, 5 World. Channels on another number are left and joined again. The first time on a character the missing ones are joined too; one you leave after that stays left. LookingForGroup and GuildRecruitment go behind these, if you are in them.") y = y + step
-	w5:HookScript("OnClick", function() if SME.Order then SME.Order(true) end end)
 	Check(win, x, y, "chatButton", "Messenger button on the chat window", "A round button above the chat menu button (the speech bubble): click opens the messenger, and it shows how many whispers are unread.") y = y + step
 	Check(win, x, y, "button", "Floating SME button when something is unread", "A small button that appears while the window is closed and whispers are unread, when the button on the chat window is off or hidden. Drag it where you want it.") y = y + step
 

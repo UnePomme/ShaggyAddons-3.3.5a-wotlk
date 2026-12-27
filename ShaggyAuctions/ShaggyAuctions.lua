@@ -46,7 +46,7 @@ local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffShaggyAuction
 -- set up once per saved table: DB() is called very often (every line of the Sell page, every price), and
 -- the checks and defaults below only need to run when the saved table is new
 local DEFAULTS = { undercut = 1, duration = 3, floor = 0, noComp = 150, bid = 90, autoOpen = true, deProfit = 100, vendorProfit = 30, openBags = true,
-	showBuyout = false, profitPct = true, depositPct = 10 }
+	openFilters = false, showBuyout = false, profitPct = true, depositPct = 10 }
 local dbRoot, dbReady
 local function DB()
 	local root = ShaggyAuctionsDB
@@ -2787,7 +2787,7 @@ local function BuildOptions()
 	scroll:SetPoint("TOPLEFT", 4, -6)
 	scroll:SetPoint("BOTTOMRIGHT", -26, 6)
 	local c = CreateFrame("Frame", nil, scroll)
-	c:SetSize(260, 366)
+	c:SetSize(260, 390)
 	scroll:SetScrollChild(c)
 	local function Num(label, key, y)
 		local l = Label(c, label, c, 4, y)
@@ -2799,29 +2799,33 @@ local function BuildOptions()
 	end
 	Check(c, "Open the auction house on this tab", function() return DB().autoOpen end, function(v) DB().autoOpen = v end, -2)
 	Check(c, "Open bags with the auction house", function() return DB().openBags end, function(v) DB().openBags = v end, -26)
+	Check(c, "Open the filters with the auction house", function() return DB().openFilters end, function(v) DB().openFilters = v and true or false end, -50)
 	Check(c, "Show profit as %", function() return DB().profitPct end, function(v)
 		DB().profitPct = v and true or false
 		SA.RefreshProfit()
 		if pages.search and pages.search.list then pages.search.list:Set(search.results, true) end
-	end, -50)
+	end, -74)
 	Check(c, "Show the Buyout column", function() return DB().showBuyout end, function(v)
 		DB().showBuyout = v and true or false
 		if pages.search and pages.search.list then pages.search.list:SetHidden(6, not v) end
-	end, -74)
-	Num("Undercut by (copper), new items", "undercut", -110)
-	Num("Not below % of market, new items", "floor", -142)
-	Num("Nobody else selling: % of market", "noComp", -174)
-	Num("Starting bid: % of buyout", "bid", -206)
-	Num("Disenchant deals: profit % threshold", "deProfit", -238)
-	Num("Vendor deals: profit % threshold", "vendorProfit", -270)
+	end, -98)
+	Num("Undercut by (copper), new items", "undercut", -134)
+	Num("Not below % of market, new items", "floor", -166)
+	Num("Nobody else selling: % of market", "noComp", -198)
+	Num("Starting bid: % of buyout", "bid", -230)
+	Num("Disenchant deals: profit % threshold", "deProfit", -262)
+	Num("Vendor deals: profit % threshold", "vendorProfit", -294)
 	-- ChromieCraft charges a tenth of the game's deposit: the Auctions tab can show what is really charged
 	Check(c, "ChromieCraft: show the real deposit", function() return SA.DepositFixOn() end, function(v)
 		DB().depositFix = v and true or false
 		if SA.DepositRefresh then SA.DepositRefresh() end
-	end, -304)
-	Num("Real deposit: % of the game's figure", "depositPct", -338)
+	end, -328)
+	Num("Real deposit: % of the game's figure", "depositPct", -362)
 
-	o:SetScript("OnShow", function() cat:Refresh() sub:Refresh() rar:Refresh() end)
+	o:SetScript("OnShow", function()
+		cat:Refresh() sub:Refresh() rar:Refresh()
+		if not o.away and frame and frame.optionsButton then frame.optionsButton:LockHighlight() end
+	end)
 	o:SetScript("OnHide", function() if frame and frame.optionsButton then frame.optionsButton:UnlockHighlight() end end)
 end
 
@@ -2965,6 +2969,11 @@ local function Build()
 			if f and f:IsShown() then f:Hide() tinsert(hidden, f) end
 		end
 		Refresh()
+		-- the options and filters with it, the first time it is seen at this visit (a setting)
+		if SA.filtersDue then
+			SA.filtersDue = nil
+			if DB().openFilters and not (options and options:IsShown() and not options.away) then SA.ToggleOptions() end
+		end
 	end)
 	frame:SetScript("OnHide", function()
 		StopSniper()
@@ -3097,6 +3106,7 @@ ev:SetScript("OnEvent", function(_, event, a, b)
 	if event == "ADDON_LOADED" then
 		if a == "Blizzard_AuctionUI" then SetupTab() end
 	elseif event == "AUCTION_HOUSE_SHOW" then
+		SA.filtersDue = true
 		-- the game shows its Browse tab as the frame opens; switch a moment later
 		After("open", 0, function()
 			SetupTab()

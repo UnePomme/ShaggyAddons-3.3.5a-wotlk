@@ -1,4 +1,4 @@
-# ShaggyHub 1.36
+# ShaggyHub 1.37
 
 One window for all your addons: every installed one is listed with its version and what it does, the Shaggy addons
 first and any others under "Other addons". Tick or untick

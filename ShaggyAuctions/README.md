@@ -1,4 +1,4 @@
-# ShaggyAuctions 1.48
+# ShaggyAuctions 1.49
 
 A tab on the auction house: full scan and market values, search with vendor and disenchant deals and a sniper,
 selling from your bags with suggested prices, and cancelling undercut auctions. `/sah` switches to it.

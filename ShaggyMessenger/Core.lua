@@ -39,7 +39,6 @@ local DEFAULTS = {
 	tabs = true,             -- tabs for guild, party, raid and the channels you are in
 	keepChat = true,         -- chat windows and chat tabs keep their lines through a /reload
 	gamesTab = true,         -- the ShaggyGames channel: its tab, and being in it
-	channelOrder = true,     -- General 1, Trade 2, LocalDefense 3, ShaggyGames 4, World 5
 	folderTabs = true,       -- the tabs as folder tabs that share the room (off: as buttons, with "More")
 	levels = true,           -- the level before names, in chat and in the lists (asked of the server when it is not known)
 	keepLeft = true,         -- a channel you leave keeps its tab and what was said there

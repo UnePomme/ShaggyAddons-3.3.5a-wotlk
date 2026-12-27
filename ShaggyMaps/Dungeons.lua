@@ -317,7 +317,10 @@ function SM.ShowDungeon(map, inside)
 		SM.Print(("there is no map of %s."):format(d[1]))
 		return false
 	end
-	if rawget(_G, "WorldMapFrame") and not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+	if rawget(_G, "WorldMapFrame") and not WorldMapFrame:IsShown() then
+		if InCombatLockdown() and WorldMapFrame:IsProtected() then SM.Print("the map cannot be opened from here in combat.") return false end
+		ShowUIPanel(WorldMapFrame)
+	end
 	here:Hide()
 	if panel then panel:Hide() end
 	local v = Viewer()
@@ -446,7 +449,10 @@ end
 
 function SM.ToggleDungeons()
 	if not rawget(_G, "WorldMapFrame") then return end
-	if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+	if not WorldMapFrame:IsShown() then
+		if InCombatLockdown() and WorldMapFrame:IsProtected() then SM.Print("the map cannot be opened from here in combat.") return end
+		ShowUIPanel(WorldMapFrame)
+	end
 	here:Hide()
 	Create()
 	if not panel then return end
