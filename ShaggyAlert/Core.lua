@@ -7,7 +7,7 @@
 	Which spell is which kind is a list (Spells.lua), by the spell's name; you can add your own and take away any
 	(/salert add, /salert remove). "Move" also flashes the edge of the screen, and each alert names the spell in
 	the middle of the screen. /salert opens the settings; /salert test plays a made-up fight.
-	Rare creatures (Rares.lua) are a fourth kind, with a sound of their own: one of the zone's rares is near.
+	(The alerts for rare creatures are in ShaggyMaps.)
 	Settings: ShaggyAlertDB (the account).
 ]]
 ShaggyAlert = {}
@@ -16,7 +16,7 @@ local max, min = math.max, math.min
 
 SA.KINDS = { "high", "low", "fail" }
 SA.KIND_NAME = { high = "Move", low = "Mild", fail = "Avoidable" }
-local FILE = { high = "High", low = "Low", fail = "Fail", rare = "Rare" }
+local FILE = { high = "High", low = "Low", fail = "Fail" }
 local GAP = { high = 0.9, low = 1.5, fail = 1.5 }          -- seconds between two sounds of a kind
 local SOUNDS = [[Interface\AddOns\ShaggyAlert\media\sounds\]]
 
@@ -80,8 +80,8 @@ local function Flash()
 	flash:Show()
 end
 
-local COLOR = { high = { 1, 0.15, 0.1 }, low = { 1, 0.82, 0 }, fail = { 1, 0.5, 0.1 }, rare = { 0.69, 0.77, 0.87 } }
-local LEAD = { high = "MOVE!", low = "Standing in", fail = "Avoidable:", rare = "Rare:" }
+local COLOR = { high = { 1, 0.15, 0.1 }, low = { 1, 0.82, 0 }, fail = { 1, 0.5, 0.1 } }
+local LEAD = { high = "MOVE!", low = "Standing in", fail = "Avoidable:" }
 local function Words(kind, spell)
 	if not words then
 		words = CreateFrame("Frame", nil, UIParent)
@@ -90,7 +90,7 @@ local function Words(kind, spell)
 		words:SetFrameStrata("HIGH")
 		words.text = words:CreateFontString(nil, "OVERLAY")
 		words.text:SetPoint("CENTER")
-		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyAlert\skin\ExocetSmallCaps.ttf]], 26, "OUTLINE")
+		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyAlert\skin\ShaggyReliquary.ttf]], 21, "OUTLINE")
 		if not ok or not words.text:GetFont() then words.text:SetFontObject(GameFontNormalHuge or GameFontNormalLarge) end
 		words:SetScript("OnUpdate", function(self, e)
 			self.left = self.left - e
@@ -101,7 +101,7 @@ local function Words(kind, spell)
 	local c = COLOR[kind]
 	words.text:SetTextColor(c[1], c[2], c[3])
 	words.text:SetText(LEAD[kind] .. ((spell and spell ~= "") and ("  " .. spell) or ""))
-	words.left = (kind == "rare" and 4) or (kind == "high" and 1.4) or 1.1
+	words.left = kind == "high" and 1.4 or 1.1
 	words:SetAlpha(1)
 	words:Show()
 end
@@ -207,10 +207,11 @@ SlashCmdList["SHAGGYALERT"] = function(msg)
 	cmd = (cmd or ""):lower()
 	local db = SA.DB()
 	if cmd == "" or cmd == "options" or cmd == "config" then ShaggyAlert_Toggle()
-	elseif cmd == "test" and (rest or ""):lower() == "rare" then SA.RareCommand("test")
 	elseif cmd == "test" then SA.Test(WORD[(rest or ""):lower()])
-	elseif cmd == "rares" then SA.RareCommand("list")
-	elseif cmd == "rare" then SA.RareCommand(rest)
+	elseif cmd == "rares" or cmd == "rare" then
+		-- (they are a part of ShaggyMaps now)
+		local go = SlashCmdList["SHAGGYMAPS"]
+		if go then go(msg) else SA.Print("the rare creatures are in ShaggyMaps now, which is not loaded.") end
 	elseif cmd == "on" or cmd == "off" then
 		db.enabled = cmd == "on"
 		SA.Print(db.enabled and "on." or "off.")
@@ -247,6 +248,6 @@ SlashCmdList["SHAGGYALERT"] = function(msg)
 		end
 		if n == 0 then SA.Print("you have added or removed no spells of your own.") end
 	else
-		SA.Print("/salert (settings)  |  rares  |  rare (more about rares)  |  test [move | mild | avoidable | rare]  |  on  |  off  |  last  |  add <spell> [move | mild | avoidable]  |  remove <spell>  |  reset <spell>  |  own")
+		SA.Print("/salert (settings)  |  test [move | mild | avoidable]  |  on  |  off  |  last  |  add <spell> [move | mild | avoidable]  |  remove <spell>  |  reset <spell>  |  own")
 	end
 end

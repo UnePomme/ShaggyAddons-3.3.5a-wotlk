@@ -779,7 +779,7 @@ end
 tinsert(SJ.tabs, { name = "Characters", Refresh = function(keep) Refresh(keep) end, Build = function(page)
 	local db = SJ.DB()
 	-- (one after the other, each as far along as the words before it need)
-	search = SJ.Search(page, 118, function() Refresh() end)
+	search = SJ.Search(page, 100, function() Refresh() end)
 	search:SetPoint("TOPLEFT", 8, 0)
 	local a = SJ.Check(page, "All realms", function() return db.altRealms end, function(on) db.altRealms = on Refresh() end)
 	a:SetPoint("LEFT", search, "RIGHT", 6, 0)

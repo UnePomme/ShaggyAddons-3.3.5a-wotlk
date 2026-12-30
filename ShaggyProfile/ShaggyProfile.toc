@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyProfile|cFF00FF00 v1.42|r
+## Title: ShaggyProfile|cFF00FF00 v1.63|r
 ## Notes: One profile name for the whole interface: every addon's settings saved and loaded together. /sprofile
 ## Author: Shaggy
-## Version: 1.42
+## Version: 1.63
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyProfileDB
 ## SavedVariablesPerCharacter: ShaggyProfileCharDB

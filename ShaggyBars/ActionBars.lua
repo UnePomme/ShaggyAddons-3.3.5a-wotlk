@@ -422,7 +422,7 @@ local function CreateVehicleBar()
 		w.Check("Hide the action bars while in a vehicle", function() return self.cfg.hideBars end, function(v)
 			self.cfg.hideBars = v and true or false
 			AllVisibility()
-		end, "The ten action bars go away while you are in a vehicle and come back when you leave it.")
+		end, "The ten action bars go away while you are in a vehicle and come back when you leave it. Turned into something else, bar 1 stays and shows what you can do.")
 	end
 	SB.Apply(bar)
 	return bar
@@ -586,7 +586,7 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED", "ACTIONB
 	"ACTIONBAR_UPDATE_COOLDOWN", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "UPDATE_BINDINGS", "SPELL_UPDATE_USABLE",
 	"PLAYER_TARGET_CHANGED", "UNIT_INVENTORY_CHANGED", "BAG_UPDATE", "UPDATE_SHAPESHIFT_FORM", "START_AUTOREPEAT_SPELL",
 	"STOP_AUTOREPEAT_SPELL", "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT",
-	"UPDATE_MACROS", "COMPANION_UPDATE", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_REGEN_ENABLED" }) do
+	"UPDATE_MACROS", "UPDATE_BONUS_ACTIONBAR", "COMPANION_UPDATE", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_REGEN_ENABLED" }) do
 	ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(self, event, arg1)

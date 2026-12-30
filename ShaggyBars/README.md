@@ -1,4 +1,4 @@
-# ShaggyBars 1.135
+# ShaggyBars 1.166
 
 Action bars, cast bars, heal frames and the Diablo bar art for World of Warcraft 3.3.5a, in place of Bartender4,
 Quartz, HealBot and Decursive.
@@ -13,18 +13,22 @@ Quartz, HealBot and Decursive.
   pet, in or out of a group, or always), its size, and its position (across / up from the middle of the screen,
   one-pixel nudges, centre, back to its default place).
 - **Overlay**: the Diablo look for the rest of the game: tooltips with a dark panel and thin Diablo frame, the game's
-  windows in warm brown (five tones), the Exocet title font, and grey or dark
+  windows in warm brown (five tones), the title font, and grey or dark
   buttons for all Shaggy windows. Each part on its own (ShaggyBars options > Overlay).
+- **Escape menu**: the game menu with large Diablo buttons on worn, scratched stone; its size is in the settings of the
+  Diablo bar, how strongly the stone shows on the Overlay page.
 - **Cast bars**: player, target, focus and pet, with latency and pushback on yours, a GCD bar, a swing timer and
   breath / fatigue bars. A target's cast you cannot interrupt is grey with a shield; one you CAN interrupt right now
   (your interrupt ready and in range) gets a pulsing gold border. Interrupted casts say by whom.
+- **Combo points**: five small orbs over the action bars, for rogues and druids in cat form (size, space between them, with
+  or without the empty places).
 - **Heal frames**: a small frame for you, your party and their pets, or the whole raid by group, in the Diablo
   look: the Diablo target bar made small, or a plain box (life in blood red, or class or health colours). Click to cast: every mouse button, plain or with Shift, Ctrl
   or Alt, casts a spell on the one you click, or targets, opens the menu, sets focus or runs a macro line; set per
   talent spec in the settings ("Heal frames"), where a spell dropped from the spellbook fills a box in. Icons with
   the time left for your own heals over time and shields, healing on its way drawn ahead of their life (from
   LibHealComm-4.0 when another addon has loaded it, otherwise worked out from who is casting at whom), out of range
-  frames fade, your target gets a gold edge and whoever has aggro a red one. A little cure square on each frame lights up red when that one has a debuff your class can take off; click it to cure them (a second cure, for priests and druids, is on the right button). "Party" sits over you and your party and a raid by group has the group's name over each group (right-click a name for the party and raid menu: ready check, loot, difficulty, reset instances, leave); and the groups can sit in lines of as many as you choose (two lines of four, say), or each group can be a frame of its own that you move like any bar. "Try it out" in the settings fills them
+  frames fade, someone who steers a vehicle has its life on their frame while in it (can be switched off), your target gets a gold edge and whoever has aggro a red one. A little cure square on each frame lights up red when that one has a debuff your class can take off; click it to cure them (a second cure, for priests and druids, is on the right button). "Party" sits over you and your party and a raid by group has the group's name over each group (right-click a name for the party and raid menu: ready check, loot, difficulty, reset instances, leave); and the groups can sit in lines of as many as you choose (two lines of four, say), or each group can be a frame of its own that you move like any bar. "Try it out" in the settings fills them
   with a made-up party or a raid of 10, 25 or 40 to see how they look.
 - **Settings**: `/sbars` opens the settings window (also "Open" in ShaggyHub). Unlock the bars there (or
   `/sbars unlock`): drag them (with "Snapping" ticked they line up with other bars and the screen's edges and middle; hold Shift to place freely). Size, buttons per

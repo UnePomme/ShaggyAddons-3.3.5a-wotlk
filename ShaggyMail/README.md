@@ -1,4 +1,4 @@
-# ShaggyMail 1.31
+# ShaggyMail 1.39
 
 The mailbox made quicker, for World of Warcraft 3.3.5a (Wrath of the Lich King).
 

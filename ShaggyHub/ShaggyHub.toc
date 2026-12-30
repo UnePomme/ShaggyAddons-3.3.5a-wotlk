@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyHub|cFF00FF00 v1.37|r
+## Title: ShaggyHub|cFF00FF00 v1.52|r
 ## Notes: One window for all your addons (switch them on and off, open them), one minimap button for all of them, an error log, and moving any window. /shaggyhub
 ## Author: Shaggy
-## Version: 1.37
+## Version: 1.52
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyHubDB
 

@@ -1,4 +1,4 @@
-# ShaggyMessenger 1.140
+# ShaggyMessenger 1.150
 
 Whispers in a messenger window, a tidier chat, and chat sounds. Open it with `/sme`; `/sme Name` starts a whisper;
 `/sme options` (or the gear in the window) opens the settings. People call it SME for short.

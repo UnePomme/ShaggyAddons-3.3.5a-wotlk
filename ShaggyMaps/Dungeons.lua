@@ -138,8 +138,8 @@ end
 
 local function Viewer()
 	if viewer then return viewer end
-	local map = WorldMapDetailFrame
-	local parent = rawget(_G, "WorldMapButton") or map
+	local map = SM.Over()
+	local parent = map
 	local BACKDROP = { bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
 		tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 	viewer = CreateFrame("Frame", "ShaggyMapsPicture", parent)
@@ -395,7 +395,7 @@ local function Create()
 	panel = CreateFrame("Frame", "ShaggyMapsDungeons", WorldMapFrame)
 	panel:SetFrameStrata("FULLSCREEN_DIALOG")
 	panel:SetWidth(COL * #WHERE + 28) panel:SetHeight(tallest * ROW + 104)
-	panel:SetPoint("CENTER", WorldMapDetailFrame, "CENTER", 0, 0)
+	panel:SetPoint("CENTER", SM.Over(), "CENTER", 0, 0)
 	panel:SetBackdrop({ bgFile = [[Interface\DialogFrame\UI-DialogBox-Background]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
 		tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
 	panel:SetBackdropColor(0.05, 0.05, 0.05, 0.96)
@@ -471,7 +471,7 @@ ev:SetScript("OnEvent", function()
 		if panel then panel:Hide() end
 		if viewer then viewer:Hide() end
 	end)
-	local parent = rawget(_G, "WorldMapButton") or WorldMapDetailFrame
+	local parent = SM.Over()
 	local function Make(text, w, click, tip)
 		local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 		b:SetWidth(w) b:SetHeight(20)
@@ -488,12 +488,17 @@ ev:SetScript("OnEvent", function()
 		if ShaggySkin and ShaggySkin.Apply then pcall(ShaggySkin.Apply, nil, "button", b, true) end
 		return b
 	end
+	-- (each hangs on the one to its right: a button grows with its words, and the space between them stays the same)
+	local GAP = 5
 	button = Make("Dungeons", 84, function() SM.ToggleDungeons() end, "A map of every dungeon and raid.")
-	button:SetPoint("TOPRIGHT", WorldMapDetailFrame, "TOPRIGHT", -89, -6)
+	local quests
 	if SM.ToggleFinder then
-		local quests = Make("Quests", 74, function() SM.ToggleFinder() end, "What each zone still has for you, the chain a quest is in, and any quest by its name.")
-		quests:SetPoint("TOPRIGHT", WorldMapDetailFrame, "TOPRIGHT", -182, -6)
+		quests = Make("Quests", 74, function() SM.ToggleFinder() end, "What each zone still has for you, the chain a quest is in, and any quest by its name.")
 	end
 	local options = Make("Options", 74, function() ShaggyMaps_Toggle() end, "What ShaggyMaps shows on the map: herbs, ore, fishing pools and the rest.")
-	options:SetPoint("TOPRIGHT", WorldMapDetailFrame, "TOPRIGHT", -4, -6)
+	options:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, -6)
+	local rares = SM.ToggleRareList and Make("Rares", 74, function() SM.ToggleRareList() end, "The rare creatures of every zone, each with a tick: unticked, it sounds no alert and has no skull on the map.")
+	if rares then rares:SetPoint("RIGHT", options, "LEFT", -GAP, 0) end
+	if quests then quests:SetPoint("RIGHT", rares or options, "LEFT", -GAP, 0) end
+	button:SetPoint("RIGHT", quests or rares or options, "LEFT", -GAP, 0)
 end)

@@ -551,12 +551,14 @@ local function Create()
 	list:SetBackdrop({ bgFile = [[Interface\ChatFrame\ChatFrameBackground]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
 		edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	list:SetBackdropColor(0, 0, 0, 0.5)
-	-- the picture behind the builds (media\Builds.tga), dimmed so that the names read
+	-- the picture behind the builds: the Lich King, from the game's own loading screen of Northrend, dimmed so that the
+	-- names read
 	list.art = list:CreateTexture(nil, "BACKGROUND")
-	list.art:SetTexture([[Interface\AddOns\ShaggyTalents\media\Builds]])
+	list.art:SetTexture([[Interface\Glues\LoadingScreens\LoadScreenNorthrend]])
+	list.art:SetTexCoord(0, 0.3841, 0.0799, 0.9939)
 	list.art:SetPoint("TOPLEFT", 3, -3)
 	list.art:SetPoint("BOTTOMRIGHT", -3, 3)
-	list.art:SetVertexColor(0.7, 0.7, 0.7)
+	list.art:SetVertexColor(0.62, 0.62, 0.62)
 	list:EnableMouseWheel(true)
 	list:SetScript("OnMouseWheel", function(self, delta) offset = max(0, offset - delta) PaintList() end)
 	for i = 1, LIST_ROWS do

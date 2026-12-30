@@ -1,4 +1,4 @@
-# ShaggyDisenchant 1.47
+# ShaggyDisenchant 1.57
 
 Everything in your bags you can disenchant, mill or prospect, in one list, one click per item. Open it with `/sde`.
 

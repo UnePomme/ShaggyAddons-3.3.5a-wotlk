@@ -1,4 +1,4 @@
-# ShaggyOutfits 1.52
+# ShaggyOutfits 1.68
 
 Sets of gear to change into with one click, and by themselves. For World of Warcraft 3.3.5a.
 
@@ -29,13 +29,20 @@ by where it is worn and what it is made of. Things that look the same are one lo
 
 - The grid shows your character in each look. Click one to put it into the look you are putting together, at the
   left; click it again to take it out. Ctrl-click: the game's dressing room. Shift-click: into chat.
-- "Save" keeps what the model at the left has on, under a name; with "My gear" on, that is your own gear with the
-  look over it. (It keeps the things you wear: the game does not tell an addon which look the transmogrifier has put
-  over them.) Up to 40 looks for each character.
+- "Save" keeps what the model at the left has on, under a name; with "My gear" on, that is your own gear, as it
+  is transmogrified, with the look over it.
+  The game does not tell an addon about those, so they are read from the transmogrifier's own menu each time you open it
+  (AzerothCore's mod-transmog, "Manage sets"): go there once before the first save. Up to 40 looks for each character.
+- "Suggest" fills the grid with whole looks that go together, each on your character. What is in the look at the left
+  stays, and the rest is made to go with it; a look that is nearly whole gives others like it. The colours, the style
+  ("Any style"), the quality and "Collected" / "Not collected" at the top are kept to. Click one to have it at the left,
+  to change or save it. Each has a name (after the things it is made of), and they are sorted by it. Only things you can use, of the kind of armour you wear in each
+  place.
+- "Suggest weapons" shows the look at the left with weapons that go with its colours, different ones in each picture, of
+  the kinds you hold now. For a suggestion or a saved look in the grid: right-click it. "Back" returns to where you were.
+- "Any style" keeps the grid to one style: raid, dungeon, PvP, Argent Crusade, Sunwell, Northrend, exotic, Horde, old world.
 - "Load" fills the grid with your saved looks, each on your character. Click one to have it at the left again;
   right-click it: load, dressing room, rename, delete. "Back" returns to all looks.
-- Saved looks are listed with your outfits too, with (Transmog) after the name. Right-click one there: try it on (the
-  dressing room), open it in Looks again, rename, delete.
 - With ShaggyTooltips, a look you have not collected yet is marked "new"; "Collected" and "Not collected" keep the
   grid to the one or the other.
 - The row of colours finds looks of one colour (click it again for every colour). A look's colours come from its

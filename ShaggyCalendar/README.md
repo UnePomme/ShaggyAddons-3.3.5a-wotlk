@@ -1,4 +1,4 @@
-# ShaggyCalendar 1.24
+# ShaggyCalendar 1.34
 
 The holidays of World of Warcraft 3.3.5a (Wrath of the Lich King) in a calendar, with the dates of the ChromieCraft
 server and a way to move each of them for any other server.

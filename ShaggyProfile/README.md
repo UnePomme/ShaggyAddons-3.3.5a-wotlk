@@ -1,4 +1,4 @@
-# ShaggyProfile 1.42
+# ShaggyProfile 1.63
 
 One profile name for the whole interface: the settings of the Shaggy addons, addons with profiles (Bartender4, Quartz,
 Prat and the like), and the game's own (options, key bindings, macros, chat windows). Open it with `/sprofile`.
@@ -6,6 +6,10 @@ Prat and the like), and the game's own (options, key bindings, macros, chat wind
 Tick "Save Action Bar Button Placement" before saving, and the profile also remembers which spell, item or macro is on
 each button (one set for each class). "Restore Buttons" puts them back and lists what it could not; "Undo Restore" takes
 that back. Loading a profile leaves your buttons alone.
+Saving over a profile without the tick takes your class's buttons out of it.
+
+Lists you put together yourself (ShaggyLoot's junk list, ShaggyMacro's macros, saved talent builds and looks, ignore lists)
+stay as they are when you load a profile. Only a list that is empty is filled from it, on a new computer for example.
 
 "Export" makes a text of a profile. Paste it into "Import" on another computer, then Load it, and everything is set up as it
 was. What the addons collect (gold history, prices, messages, your other characters) is not in it, and neither is what

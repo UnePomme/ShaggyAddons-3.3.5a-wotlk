@@ -1,4 +1,4 @@
-# ShaggyBags 1.74
+# ShaggyBags 1.89
 
 All your bags in one window, the bank and the guild bank in their own, for World of Warcraft 3.3.5a (Wrath of the Lich King).
 

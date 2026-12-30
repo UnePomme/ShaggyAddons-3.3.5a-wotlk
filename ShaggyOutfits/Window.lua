@@ -87,20 +87,6 @@ local function Menu(owner, set)
 	EasyMenu(list, menu, "cursor", 0, 0, "MENU")
 end
 
-local function LookMenu(owner, look)
-	menu = menu or CreateFrame("Frame", "ShaggyOutfitsMenu", UIParent, "UIDropDownMenuTemplate")
-	EasyMenu({
-		{ text = look.name .. " (Transmog)", isTitle = true, notCheckable = true },
-		{ text = "Try it on", notCheckable = true, func = function() SO.TryLook(look.name) end },
-		{ text = "Open it in Looks", notCheckable = true, func = function() if SO.EditLook then SO.EditLook(look.name) end end },
-		{ text = "Rename", notCheckable = true, func = function()
-			AskName("Another name for \"" .. look.name .. "\":", look.name, function(name) Say(SO.RenameLook(look.name, name)) SO.Refresh() end)
-		end },
-		{ text = "Delete", notCheckable = true, func = function() SO.AskDeleteLook(look.name) end },
-		{ text = CANCEL or "Cancel", notCheckable = true },
-	}, menu, "cursor", 0, 0, "MENU")
-end
-
 -- a saved look: its pieces and what it costs. hint: what a click does here
 function SO.LookTip(self, hint)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -123,7 +109,6 @@ function SO.LookTip(self, hint)
 end
 
 local function SetTip(self)
-	if self.look then SO.LookTip(self, "Right-click: try it on, open it in Looks, rename, delete.") return end
 	local set = self.set
 	if not set then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -138,7 +123,7 @@ end
 local function SetClick(self, mouse)
 	-- (an outfit is put on from its menu only: a stray click on the list changes nothing)
 	if mouse ~= "RightButton" then return end
-	if self.look then LookMenu(self, self.look) elseif self.set then Menu(self, self.set) end
+	if self.set then Menu(self, self.set) end
 end
 
 -- ------------------------------------------------------------------------------------------------
@@ -147,23 +132,13 @@ end
 local function Paint(sets)
 	if not win or not win:IsShown() then return end
 	local c, db = SO.Char(), SO.DB()
-	local looks = SO.Looks()
-	-- (as many lines as fit on a screen: every saved look is behind "Load" in the Looks window)
-	local n = math.max(#sets, math.min(#sets + #looks, 14))
+	-- (saved looks are not listed here: they are behind "Load" in the Looks window)
+	local n = #sets
 	win:SetHeight(48 + math.max(4, n) * ROW_H + LOW_H)
 	for i, row in ipairs(rows) do
 		local set = sets[i]
-		local look = (not set and i <= n) and looks[i - #sets] or nil
-		row.set, row.look = set, look
-		if look then
-			-- a transmog set: its picture is its chest piece (or the first piece it has)
-			local id = look.items.CHEST or look.items.HEAD
-			if not id then for _, part in ipairs(SO.PARTS) do id = id or look.items[part] end end
-			row.icon:SetTexture(id and GetItemIcon(id) or [[Interface\Icons\INV_Misc_QuestionMark]])
-			row.name:SetText(look.name .. " |cffcc99ff(Transmog)|r")
-			row.note:SetText("")
-			row:Show()
-		elseif set then
+		row.set = set
+		if set then
 			row.icon:SetTexture(set.icon)
 			-- the active outfit: "(Active)", and in orange when what you wear is no longer all of it
 			if set.active then
@@ -225,7 +200,7 @@ local function Create()
 	local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 0, 0)
 
-	for i = 1, math.max(SO.MAX, 14) do
+	for i = 1, SO.MAX do
 		local row = CreateFrame("Button", nil, win)
 		row:SetHeight(ROW_H - 2)
 		row:SetPoint("TOPLEFT", 12, -44 - (i - 1) * ROW_H)

@@ -25,13 +25,13 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 -- names (on the plates and the game's floating ones): the Shaggy addons' own cut of the font, with big capitals
 -- and smaller capitals for the small letters, so a name's capital letters stand out
-local NAME_FONT = [[Interface\AddOns\ShaggyBars\skin\ExocetSmallCaps.ttf]]
+local NAME_FONT = [[Interface\AddOns\ShaggyBars\skin\ShaggyReliquary.ttf]]
 -- The game's floating names have no size to set, only a font. So for them there is a second copy of that font
 -- whose letters are drawn a fifth bigger (the same shapes, a smaller em), which is the only way to make them bigger.
-local FLOAT_FONT = [[Interface\AddOns\ShaggyBars\skin\ExocetSmallCapsBig.ttf]]
+local FLOAT_FONT = [[Interface\AddOns\ShaggyBars\skin\ShaggyReliquary.ttf]]
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local PLATE_ART = [[Interface\Tooltips\Nameplate-Border]]
@@ -296,6 +296,7 @@ end
 -- one plate
 -- ------------------------------------------------------------------------------------------------
 local function SetFont(fs, size, font)
+	if font == NAME_FONT then size = size * 0.82 end
 	local ok = pcall(fs.SetFont, fs, font or FONT, size, "OUTLINE")
 	if (not ok or not fs:GetFont()) and font then ok = pcall(fs.SetFont, fs, FONT, size, "OUTLINE") end
 	if not ok or not fs:GetFont() then fs:SetFont([[Fonts\FRIZQT__.TTF]], size, "OUTLINE") end

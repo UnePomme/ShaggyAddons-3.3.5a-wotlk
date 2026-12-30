@@ -906,7 +906,7 @@ end
 
 local function MakeWindow()
 	win = CreateFrame("Frame", "ShaggyMacroFrame", UIParent)
-	win:SetWidth(640) win:SetHeight(430)
+	win:SetWidth(664) win:SetHeight(430)
 	win:SetPoint("CENTER")
 	win:SetFrameStrata("HIGH")
 	win:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",

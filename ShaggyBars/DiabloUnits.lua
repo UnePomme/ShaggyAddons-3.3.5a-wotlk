@@ -24,7 +24,7 @@ local floor, abs, sqrt, max, min = math.floor, math.abs, math.sqrt, math.max, ma
 -- fonts (DiabolicUI's own font objects only exist while the full module is on)
 local function Font(name, size, flags)
 	local f = CreateFont(name)
-	f:SetFont(FONTS .. "ExocetBlizzardMedium.ttf", size, flags or "OUTLINE")
+	f:SetFont(FONTS .. "ShaggyReliquary.ttf", size, flags or "OUTLINE")
 	f:SetShadowOffset(1, -1)
 	f:SetShadowColor(0, 0, 0, .75)
 	return f
@@ -424,6 +424,7 @@ local npcDefaults = { profile = Bartender4:Merge({
 	debuffs = true,      -- debuff icons under the bar
 	myDebuffs = false,   -- only the ones you cast
 	buffs = false,       -- buff icons too (after the debuffs)
+	threat = true,       -- your threat, as a percentage left of the bar
 }, Bartender4.Bar.defaults) }
 
 local NPCMod = Bartender4:NewModule("DiabloNPC")
@@ -583,6 +584,9 @@ function NPCMod:OnEnable()
 		bar.name = over:CreateFontString(nil, "OVERLAY")
 		bar.name:SetFontObject(FontName)
 		bar.name:SetPoint("BOTTOM", u, "TOP", 0, 8)
+		bar.threat = over:CreateFontString(nil, "OVERLAY")
+		bar.threat:SetFontObject(FontNumber)
+		bar.threat:SetPoint("RIGHT", bar.health, "LEFT", -41, 0)      -- (clear of the frame's wings)
 		bar.rank = over:CreateFontString(nil, "OVERLAY")
 		bar.rank:SetFontObject(FontSmall)
 		bar.rank:SetTextColor(.8, .7, .5)
@@ -603,6 +607,8 @@ function NPCMod:OnEnable()
 		local ev = CreateFrame("Frame")
 		ev:SetScript("OnEvent", function(_, event, unit)
 			if unit and unit ~= "target" then return end
+			-- (this one comes many times in a fight: only the percentage changes)
+			if event == "UNIT_THREAT_LIST_UPDATE" then NPCMod:Threat() return end
 			NPCMod:Update()
 		end)
 		self.events = ev
@@ -610,7 +616,7 @@ function NPCMod:OnEnable()
 	for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_MANA", "UNIT_MAXMANA",
 		"UNIT_RAGE", "UNIT_MAXRAGE", "UNIT_ENERGY", "UNIT_MAXENERGY", "UNIT_FOCUS", "UNIT_MAXFOCUS",
 		"UNIT_RUNIC_POWER", "UNIT_MAXRUNIC_POWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE",
-		"UNIT_CLASSIFICATION_CHANGED", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_FACTION", "UNIT_AURA" }) do
+		"UNIT_CLASSIFICATION_CHANGED", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED", "UNIT_FACTION", "UNIT_AURA" }) do
 		self.events:RegisterEvent(e)
 	end
 	self.bar:Enable()
@@ -625,6 +631,16 @@ end
 function NPCMod:OnDisable()
 	if self.events then self.events:UnregisterAllEvents() end
 	if self.bar then self.bar:Disable() end
+end
+
+-- how close you are to having it on you: 100% is the one it attacks. The colours are those of the nameplates
+function NPCMod:Threat()
+	local text = self.bar and self.bar.threat
+	if not text then return end
+	local pct = self.db.profile.threat and UnitExists("target") and UnitDetailedThreatSituation and select(3, UnitDetailedThreatSituation("player", "target"))
+	if not pct then text:SetText("") return end
+	text:SetText(floor(pct + .5) .. "%")
+	if pct >= 100 then text:SetTextColor(1, .25, .2) elseif pct >= 80 then text:SetTextColor(1, .65, .15) else text:SetTextColor(.75, .75, .75) end
 end
 
 function NPCMod:Update()
@@ -690,6 +706,8 @@ function NPCMod:Update()
 		bar.glow:Hide()
 	end
 
+	self:Threat()
+
 	local level = UnitLevel("target")
 	bar.name:SetText(UnitName("target") or "")
 	local rank = boss and "Boss" or RANK[class]
@@ -748,6 +766,8 @@ function NPCMod:SetupOptions()
 						get = get("myDebuffs"), set = set("myDebuffs"), disabled = function() return not self.db.profile.debuffs end },
 					buffs = { type = "toggle", order = 15, name = "Show buffs", desc = "Also show the target's buffs (after the debuffs)",
 						get = get("buffs"), set = set("buffs") },
+					threat = { type = "toggle", order = 16, name = "Threat percent", desc = "Your threat on the target, left of the bar. At 100% it attacks you.",
+						get = get("threat"), set = set("threat") },
 					hideBlizzard = { type = "toggle", order = 12, name = "Hide Blizzard target frame",
 						desc = "Hides the default target portrait (takes a /reload to bring it back)",
 						get = get("hideBlizzard"), set = set("hideBlizzard") },

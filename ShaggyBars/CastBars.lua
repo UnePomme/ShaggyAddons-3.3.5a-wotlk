@@ -6,7 +6,7 @@
 	  Swing: your melee swing (and auto shot) timer.
 	  Mirror bars: breath, fatigue and feign death.
 	Extras:
-	  - A target's or focus's cast that cannot be interrupted is grey with a shield; one you CAN interrupt right
+	  - A target's or focus's cast that cannot be interrupted is grey, with a steel frame round its icon; one you CAN interrupt right
 	    now (your interrupt is ready and in range) gets a bright, pulsing border.
 	  - When your cast is interrupted, the bar says by whom.
 	  - Casts flash green when they go off and red when they fail.
@@ -20,7 +20,7 @@ local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local SPARK = MEDIA .. [[statusbars\DiabolicUI_StatusBar_128x128_Spark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 
 local COLORS = {
 	cast = { 1, 0.68, 0.1 }, channel = { 0.35, 0.8, 0.3 }, locked = { 0.55, 0.55, 0.55 },
@@ -65,8 +65,12 @@ local function MakeBar(name, parent)
 	f.lag = s:CreateTexture(nil, "ARTWORK")
 	f.lag:SetTexture(0.8, 0.1, 0.1, 0.55)
 	f.lag:Hide()
-	f.shield = f:CreateTexture(nil, "OVERLAY")
-	f.shield:SetTexture([[Interface\CastingBar\UI-CastingBar-Small-Shield]])
+	-- a steel frame round the icon: this cast cannot be interrupted
+	f.shield = CreateFrame("Frame", nil, f)
+	f.shield:SetPoint("TOPLEFT", f.icon, "TOPLEFT", -2, 2)
+	f.shield:SetPoint("BOTTOMRIGHT", f.icon, "BOTTOMRIGHT", 2, -2)
+	f.shield:SetBackdrop({ edgeFile = [[Interface\Buttons\WHITE8X8]], edgeSize = 2 })
+	f.shield:SetBackdropBorderColor(0.72, 0.76, 0.82, 1)
 	f.shield:Hide()
 	f.glow = f:CreateTexture(nil, "OVERLAY")
 	f.glow:SetTexture([[Interface\Buttons\WHITE8X8]])
@@ -84,8 +88,6 @@ local function MakeBar(name, parent)
 		if not ok then self.text:SetFontObject(GameFontHighlightSmall) end
 		ok = pcall(self.time.SetFont, self.time, FONT, size, "OUTLINE")
 		if not ok then self.time:SetFontObject(GameFontHighlightSmall) end
-		self.shield:SetWidth(h * 2.6) self.shield:SetHeight(h * 2.6)
-		self.shield:SetPoint("CENTER", self.icon, "CENTER", 0, 0)
 	end
 	f:Hide()
 	return f

@@ -1,4 +1,4 @@
-# ShaggyHub 1.37
+# ShaggyHub 1.52
 
 One window for all your addons: every installed one is listed with its version and what it does, the Shaggy addons
 first and any others under "Other addons". Tick or untick
@@ -7,8 +7,8 @@ its window. Open ShaggyHub with `/shaggyhub` (also `/shub` when the ShaggyAIO pa
 "ShaggyHub" button in the Esc menu.
 
 The gear on the minimap edge gathers every addon's minimap button into one list: hover the gear to see them, click
-a line to use that addon's button. The tick in front of each name switches that addon on or off (a "Reload UI" line
-appears when something changed). The Shaggy addons with a window are listed there too. Drag the gear around the
+a line to use that addon's button. The Shaggy addons with a window are listed there
+too, in a frame of their own above the other addons; addons are switched on and off in the ShaggyHub window. Drag the gear around the
 minimap; Alt-click it (or `/smm`) to put the original buttons back.
 
 The error log keeps every Lua error an addon runs into, also across reloads and sessions: the message, the addon,
@@ -38,15 +38,3 @@ It wears the Shaggy look: a dark window with a thin Diablo frame, framed Diablo 
 
 Part of the Shaggy addons for World of Warcraft 3.3.5a (Wrath of the Lich King). Each one works on its
 own and they work together when installed side by side. Written by Shaggy.
-
-## Speed
-
-"Speed" in the window, or `/shub speed`: what your addons cost.
-
-- **Test**: the interface is loaded again, you play on for a minute, and chat says when it is finished (`/shub speed` shows the results). You get the frame
-  rate, the slowest frames with what was going on just then, the busiest events, and for each addon its memory, how much memory it takes up a second and its
-  processor time. The game is a little slower while it measures time; that ends with your next `/reload`.
-- `/shub speed 120` tests for two minutes at once, without the reload and without processor time.
-- Frames that take longer than a tenth of a second are noted all the time, with the zone and whether you were fighting (the last 40).
-- `/shub perf` lists in chat which addons took longest to start this session (after a **Test**, until the next `/reload`) and how much memory each holds.
-- **Copy** gives a test as text. The last ten are kept; **Clear** removes them.

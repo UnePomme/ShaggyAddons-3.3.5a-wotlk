@@ -31,7 +31,7 @@ local PROF = {
 local OTHER = { R = PROF["Riding"], W = Pic("INV_Sword_04"), T = Pic("Ability_Hunter_BeastTaming"), F = { [[Interface\Minimap\Tracking\FlightMaster]], 0, 1, 0, 1 } }
 local function Track(f) return { [[Interface\Minimap\Tracking\]] .. f, 0, 1, 0, 1 } end
 OTHER.M, OTHER.V, OTHER.I, OTHER.B, OTHER.A, OTHER.S = Track("Mailbox"), Track("Repair"), Track("Innkeeper"), Track("Banker"), Track("Auctioneer"), Track("StableMaster")
-OTHER.G = { [[Interface\RaidFrame\Raid-Icon-Rez]], 0, 1, 0, 1 }
+OTHER.G = Pic("Spell_Holy_Resurrection")
 -- those with a switch of their own: kind, name, what /smaps calls it, a word more
 S.PLACES = {
 	{ "M", "Mailboxes", "mailbox" }, { "V", "Repairs", "repair" }, { "I", "Innkeepers", "inn" }, { "B", "Bankers", "bank" }, { "A", "Auctioneers", "auction" },
@@ -178,6 +178,7 @@ end
 
 local function Make(parent)
 	local p = CreateFrame("Button", nil, parent)
+	p.shaggyPin = true
 	p.tex = p:CreateTexture(nil, "OVERLAY")
 	p.tex:SetAllPoints()
 	p:SetScript("OnEnter", function(self)
@@ -192,6 +193,8 @@ end
 local function Dress(p, m, size)
 	local i = S.Icon(m.kind, m.key)
 	p.mark = m
+	-- (a mark is used again for others: a picture the game does not have would leave the one before it standing)
+	p.tex:SetTexture(nil)
 	p.tex:SetTexture(i[1])
 	p.tex:SetTexCoord(i[2], i[3], i[4], i[5])
 	if m.kind == "F" and S.Knows(m.key, m.zone) == false then p.tex:SetVertexColor(0.3, 1, 0.3) else p.tex:SetVertexColor(1, 1, 1) end
@@ -209,7 +212,7 @@ function S.WorldPins()
 	local zone = SM.DB().people.world and map:IsVisible() and SM.MapZone()
 	if zone and P.at[zone] then
 		local parent = rawget(_G, "WorldMapButton") or map
-		local w, h, size = map:GetWidth(), map:GetHeight(), 15 * SM.Size("people")
+		local w, h, size = map:GetWidth(), map:GetHeight(), 15 * SM.Size("people") * SM.PinScale()
 		for _, m in ipairs(List(zone)) do
 			n = n + 1
 			local p = pins[n]

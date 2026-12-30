@@ -169,8 +169,9 @@ local function Bar()
 			end
 			b.line[n] = t
 		end
-		b.text = SC.Text(win.words, 12)
-		b.text:SetPoint("LEFT", b, "LEFT", 8, 1.5)      -- (this font stands a little low in its line)
+		b.text = SC.Text(win.words, 11.4)
+		b.text:SetPoint("CENTER", b, "CENTER", 0, 0.2)
+		b.text:SetJustifyH("CENTER")
 		b.text:SetHeight(13)
 		bars[used] = b
 	end

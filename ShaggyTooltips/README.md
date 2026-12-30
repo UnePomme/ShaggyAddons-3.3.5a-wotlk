@@ -1,11 +1,11 @@
-# ShaggyTooltips 1.63
+# ShaggyTooltips 1.73
 
 Market value, disenchant value (with the materials) and sell price on item tooltips. Minimum buyout and, with
 ShaggyAccounting installed, what you have sold can be switched on too. Options with `/stt`.
 
 GearScore: an item's score on its tooltip, just above the source (and how it compares with what you wear in that
 slot), a player's score and average item level on their tooltip a moment after you point at them (they have to be
-close enough to inspect), and the same on the inspect window. It uses the scale 3.3.5 players know, so the numbers
+close enough to inspect; their talents, "Protection (0/53/18)", come with it), and the same on the inspect window. It uses the scale 3.3.5 players know, so the numbers
 match.
 
 Appearances (transmog): on a server with a transmog collection (ChromieCraft), something you could wear whose look
@@ -32,6 +32,8 @@ Point at a creature. All of it is always shown, in combat too; only the drops wa
 - Gold per kill: its coins, on average
 - Skinning (or herbs, ore, scrap): the skill it asks, green when yours is enough
 - Pockets, for rogues; reputation
+- Can use: what it can do to you (stun, fear, silence, polymorph, root, slow, disarm, interrupt, knock back, less healing, mana
+  burn), with the spell that does it; hold Shift for all of its spells
 - Immune: to which stuns, slows, fears and so on, and to which magic
 - Drops, while you hold Shift: all of them, how often, and what they are worth
 

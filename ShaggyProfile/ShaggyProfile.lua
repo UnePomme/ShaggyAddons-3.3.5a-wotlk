@@ -377,7 +377,8 @@ function M.UndoButtons()
 	return true
 end
 
--- withButtons: what is on the action bar buttons as well. (Without it, buttons the profile already holds stay in it)
+-- withButtons: true: what is on the action bar buttons as well; false: those of this class are taken out of the profile;
+-- nil (/sprofile save): what it already holds stays in it
 function M.Save(name, withButtons)
 	local err
 	name, err = CleanName(name)
@@ -400,6 +401,10 @@ function M.Save(name, withButtons)
 	if withButtons then
 		buttons = buttons or {}
 		buttons[Class()] = { slots = ReadButtons(), saved = date("%Y-%m-%d %H:%M") }
+	end
+	if withButtons == false and buttons then
+		buttons[Class()] = nil
+		if next(buttons) == nil then buttons = nil end
 	end
 	Store()[name] = { saved = date("%Y-%m-%d %H:%M"), raw = raw, buttons = buttons, game = M.ReadGame() }
 	CharDB().master = name
@@ -490,7 +495,7 @@ StaticPopupDialogs["SHAGGY_PROFILE_LOAD"] = {
 	timeout = 0, whileDead = 1, hideOnEscape = 1,
 }
 StaticPopupDialogs["SHAGGY_PROFILE_SAVE"] = {
-	text = "\"%s\" already exists. Replace it with how everything is set up now?",
+	text = "\"%s\" already exists. Replace it with how everything is set up now?%s",
 	button1 = YES, button2 = CANCEL,
 	OnAccept = function(self, data) M.Save(data.name, data.buttons) end,
 	timeout = 0, whileDead = 1, hideOnEscape = 1,
@@ -518,7 +523,10 @@ end
 local function AskSave(name, withButtons)
 	local clean, err = CleanName(name)
 	if not clean then Say(err) return end
-	if Store()[clean] then StaticPopup_Show("SHAGGY_PROFILE_SAVE", clean, nil, { name = clean, buttons = withButtons }) else M.Save(clean, withButtons) end
+	if Store()[clean] then
+		local more = withButtons and "\n\nYour action bar buttons are saved with it." or withButtons == false and M.ButtonsOf(clean)
+			and "\n\n|cffff8040The action bar buttons saved in it are removed, because the box is not ticked.|r" or ""
+		StaticPopup_Show("SHAGGY_PROFILE_SAVE", clean, more, { name = clean, buttons = withButtons }) else M.Save(clean, withButtons) end
 end
 local function AskLoad(name)
 	local clean, err = CleanName(name)
@@ -601,10 +609,16 @@ local function Build()
 	edit:SetAutoFocus(false) edit:SetMaxLetters(32)
 	edit:SetScript("OnEscapePressed", edit.ClearFocus)
 	edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	edit:SetScript("OnTextChanged", function() M.Refresh() end)
+	-- the box is as the profile was saved, once its name is there: so that saving over it does not take its buttons out by mistake
+	local function Tick(again)
+		local name = strtrim(edit:GetText() or "")
+		if f.check and Store()[name] and (again or f.ticked ~= name) then f.check:SetChecked(M.ButtonsOf(name) and true or false) end
+		f.ticked = name
+	end
+	edit:SetScript("OnTextChanged", function() Tick() M.Refresh() end)
 	f.edit = edit
 
-	-- what is on the action bars goes into the next save too: off until ticked, and off again after each save
+	-- what is on the action bars goes into the next save too: off until ticked, or until a profile that holds some is picked
 	local check = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
 	check:SetWidth(22) check:SetHeight(22)
 	check:SetPoint("BOTTOMLEFT", 20, 156)
@@ -615,12 +629,12 @@ local function Build()
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Save Action Bar Button Placement", 1, 1, 1)
-		GameTooltip:AddLine("Save also remembers which spell, item or macro is on each button, for your class and the talents in use now. Without the tick, buttons already in the profile stay as they were.", nil, nil, nil, 1)
+		GameTooltip:AddLine("Save also remembers which spell, item or macro is on each button, for your class and the talents in use now. Without the tick, saving over a profile takes the buttons of your class out of it (those of other classes stay).", nil, nil, nil, 1)
 		GameTooltip:Show()
 	end)
 	check:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	f.check = check
-	M.Saved = function() check:SetChecked(nil) end
+	M.Saved = function() check:SetChecked(nil) Tick(true) end
 
 	local function Button(text, x, fn, tip, y, w)
 		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -637,7 +651,7 @@ local function Build()
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		return b
 	end
-	f.save = Button("Save", 22, function(name) AskSave(name, check:GetChecked() and true or nil) end, "Makes or updates the profile with this name from how everything is set up right now.")
+	f.save = Button("Save", 22, function(name) AskSave(name, check:GetChecked() and true or false) end, "Makes or updates the profile with this name from how everything is set up right now.")
 	f.load = Button("Load", 130, AskLoad, "Switches every addon to this profile, puts its copied settings back and reloads the interface. Your action bar buttons are left alone.")
 	f.delete = Button("Delete", 238, AskDelete, "Removes this profile and the addon profiles of the same name that are not in use.")
 	f.restore = Button("Restore Buttons", 22, AskButtons, "Puts your action bar buttons back to how they are in this profile. What cannot be put back is listed in the chat.", 72, 154)

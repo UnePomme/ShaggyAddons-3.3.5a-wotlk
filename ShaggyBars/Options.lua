@@ -163,7 +163,12 @@ local function AddCheck(label, get, set, tip)
 	c.label:SetText(label)
 	c.get, c.set = get, set
 	c:SetChecked(get() and true or false)
-	Place(c, 24)
+	-- (long words go on in a second line)
+	c.label:SetJustifyH("LEFT")
+	c.label:SetWidth(306)
+	local more = math.max(0, math.ceil((c.label:GetStringHeight() or 12) - 16))
+	y = y - more / 2
+	Place(c, 24 + more / 2)
 end
 
 local function AddSlider(label, minV, maxV, step, get, set, fmt)
@@ -375,6 +380,11 @@ local function ShowOverlay()
 	for _, p in ipairs(SB.OverlayParts) do
 		AddCheck(p[2], function() return SB.OverlayGet(p[1]) end, function(v) SB.OverlaySet(p[1], v) end, p[3])
 	end
+	-- (only while the Diablo Escape menu is on: the game's own menu has no stone)
+	if SB.MenuStone and SB.MenuStone() then
+		AddText("Escape menu", "|cffffd100")
+		AddSlider("Stone and scratches", 0, 1, 0.05, function() return SB.MenuStone() end, function(v) SB.MenuStone(v) end, Pct)
+	end
 	AddText("Window tone", "|cffffd100")
 	for _, name in ipairs(SB.OverlayTones) do
 		local label = name:sub(1, 1):upper() .. name:sub(2)
@@ -446,6 +456,8 @@ local function ShowBarInner(bar)
 	if bar.perRowMax then
 		AddSlider("Buttons per row", 1, 12, 1, function() return cfg.perRow or 12 end, function(v) cfg.perRow = v Relayout() end)
 		AddSlider("Spacing", -4, 20, 1, function() return cfg.padding or 2 end, function(v) cfg.padding = v Relayout() end)
+		-- (the frame around each aura, stance or form: the icon keeps its size)
+		if bar.Frames then AddSlider("Frame size", 0.8, 1.5, 0.02, function() return cfg.frame or 1 end, function(v) cfg.frame = v bar.Frames() end, Pct) end
 	end
 	if bar.buttons then
 		AddCheck("Show empty slots", function() return cfg.showgrid end, function(v) cfg.showgrid = v SB.RefreshAll() end)

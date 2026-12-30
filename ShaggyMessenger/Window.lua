@@ -158,7 +158,7 @@ local function Header()
 		elseif view == "GUILD" then sub:SetText(#roster .. " online. Right-click a name for the menu.")
 		elseif roster.here then
 			local gm = roster.gms > 0 and (", |cff40c0ff" .. roster.gms .. " GM" .. (roster.gms == 1 and "" or "s") .. " online|r") or ""
-			sub:SetText(roster.here .. (roster.lately and " spoke here lately" or " here") .. gm .. ". Right-click a name for the menu.")
+			sub:SetText(roster.here .. (roster.lately and " here lately" or " here") .. gm .. ". Right-click a name.")
 		elseif view == "PARTY" or view == "RAID" then sub:SetText("Your group. Right-click a name for the menu.")
 		else sub:SetText("What is said here since you logged in.") end
 		return

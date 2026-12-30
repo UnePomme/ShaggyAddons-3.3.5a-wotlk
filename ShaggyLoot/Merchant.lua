@@ -457,6 +457,11 @@ local function Sync()
 		Refresh()
 	else
 		holder:Hide()
+		-- (put away for the list: the game itself shows only the last two of the twelve again)
+		for i = 1, 12 do
+			local b = _G["MerchantItem" .. i]
+			if b then b:Show() end
+		end
 	end
 end
 

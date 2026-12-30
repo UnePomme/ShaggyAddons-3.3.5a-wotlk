@@ -22,7 +22,7 @@ local floor = math.floor
 local WINDOWS = {
 	ShaggyGuildWindow = "Guild",
 	ShaggyAccountingFrame = "Ledger", ShaggyAccountingExport = "Export",
-	ShaggyAlertWindow = "Options", ShaggyAlertRareList = "Rares",
+	ShaggyAlertWindow = "Options", ShaggyMapsRareList = "Rares",
 	ShaggyAnalyticsWindow = "Analytics",
 	ShaggyAuctionsFrame = "Auctions", ShaggyAuctionsOptions = "Options", ShaggyAuctionsPostBox = "Post", ShaggyAuctionsConfirm = "Confirm",
 	ShaggyBagsBags = "Bags", ShaggyBagsBank = "Bank", ShaggyBagsOptions = "Options",
@@ -30,7 +30,9 @@ local WINDOWS = {
 	ShaggyBuffsWindow = "Buffs", ShaggyBuffsClassWindow = "Class",
 	ShaggyDisenchantFrame = "Disenchant",
 	ShaggyGamesWindow = "Games",
+	ShaggyGiveawaysWindow = "Giveaways",
 	ShaggyHubFrame = "Hub", ShaggyHubErrorsFrame = "Errors", ShaggyHubPerf = "Speed", ShaggyHubPerfCopy = "Speed report", ShaggyHubMinimapList = "Minimap buttons",
+	ShaggyRaidsWindow = "Raids",
 	ShaggyJournalWindow = "Journal",
 	ShaggyLootFrame = "Loot", ShaggyLootOptions = "Options",
 	ShaggyMacroFrame = "Macros",
@@ -259,7 +261,8 @@ local function Load()
 		Most(a, "kb", floor(mem[a] + 0.5))
 		if measuring then
 			local ms = GetAddOnCPUUsage(isAddon[a]) or 0
-			if cpuAt then Add(a, "ms", ms - (cpu[a] or 0)) Add(a, "msFor", now - cpuAt) end
+			-- (a test of the page Speed starts the count again: then it is less than before)
+			if cpuAt then Add(a, "ms", ms >= (cpu[a] or 0) and ms - (cpu[a] or 0) or ms) Add(a, "msFor", now - cpuAt) end
 			cpu[a] = ms
 		end
 	end

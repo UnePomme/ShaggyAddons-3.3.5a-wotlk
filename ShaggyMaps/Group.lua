@@ -141,7 +141,7 @@ local function Me(on)
 	local _, class = UnitClass("player")
 	local k = class and RAID_CLASS_COLORS[class]
 	me.tex:SetVertexColor(k and k.r or 1, k and k.g or 1, k and k.b or 1)
-	local wide = 16 * SM.Size("group")
+	local wide = 11.2 * SM.Size("group")
 	me:SetWidth(wide) me:SetHeight(wide)
 	-- (on a minimap that turns, you always look up)
 	local a = turns and 0 or GetPlayerFacing() or 0
@@ -184,7 +184,7 @@ frame:SetScript("OnUpdate", function()
 	local size = SIZE[key]
 	if not size or (px == 0 and py == 0) or open and key ~= home then Ours(false) return end
 	Ours(true)
-	local reach, wide = SM.Across() / 2, 12 * SM.Size("group")
+	local reach, wide = SM.Across() / 2, 8.4 * SM.Size("group")
 	local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
 	local face = turns and GetPlayerFacing() or 0
 	local s, c = sin(face), cos(face)
@@ -223,4 +223,20 @@ end)
 for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }) do frame:RegisterEvent(e) end
 frame:SetScript("OnEvent", function()
 	if SM.DB().blips and not MapOpen() and GetNumPartyMembers() + GetNumRaidMembers() > 0 then SetMapToCurrentZone() end
+end)
+
+-- ------------------------------------------------------------------------------------------------
+-- the mouse wheel over the minimap: nearer, further. (By the game's own + and -, so that they, too, know how far it is)
+-- ------------------------------------------------------------------------------------------------
+local wheel = CreateFrame("Frame")
+wheel:RegisterEvent("PLAYER_LOGIN")
+wheel:SetScript("OnEvent", function()
+	local function Turned(_, by)
+		if not SM.DB().wheel then return end
+		local b = by > 0 and MinimapZoomIn or MinimapZoomOut
+		if b and b:IsEnabled() == 1 then b:Click() end
+	end
+	Minimap:EnableMouseWheel(true)
+	-- (another addon that does the same already keeps doing it)
+	if not Minimap:GetScript("OnMouseWheel") then Minimap:SetScript("OnMouseWheel", Turned) end
 end)

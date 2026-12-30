@@ -9,7 +9,9 @@
 	  at the left   the look so far, on your character, and under it a list of its things, to scroll: click one to take
 	                it out of the look. "Save" keeps what the model has on (your own gear too, when "My gear" is on)
 	                under a name. "Load" fills the grid with the looks you have saved, each on your
-	                character: click one to have it back. They are listed with your outfits too.
+	                character: click one to have it back.
+	  "Suggest"     whole looks that go together, on your character: see Ideas.lua. "Any style" keeps the grid to one style.
+	                "Suggest weapons": the look at the left, or one right-clicked, with weapons that go with it.
 	With ShaggyTooltips, a look you have not collected yet is marked "new", and the list can be kept to those.
 	The game knows a thing only once the server has told it: things you have never met are asked for as you go,
 	and fill in after a moment.
@@ -27,6 +29,9 @@ local COLORS = { { "k", "Black", 0.12, 0.12, 0.12 }, { "w", "White", 0.95, 0.95,
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "e6cc80" }
 
 local win, cells, preview, parsed = nil, {}, nil, {}
+local ideas, basis, tries = false, nil, 0               -- the grid shows ideas ("Suggest"); the look they were asked for with
+local arms = nil                                        -- weapons for one look: { base = its things, name = what it is saved as, back = where "Back" goes }
+local style = nil                                       -- the style looked for (a letter: Ideas.lua)
 local saved = false                                     -- the grid shows your saved looks ("Load")
 local cat, page, list, look, text, bare = 1, 1, {}, {}, "", true
 local showHave, showNew, colour = false, false, nil     -- "Collected", "Not collected", the colour looked for
@@ -46,9 +51,10 @@ local function Parse(index)
 		local out = {}
 		for one in (DATA[index] and DATA[index][4] or ""):gmatch("[^;]+") do
 			-- "4kr:50661,51255" (quality, colours, the things); older lists have no quality: "kr50661,51255"
-			local q, c, rest = one:match("^(%d)(%a*):(.*)$")
+			-- "4kr~12.3:50661,51255": of design 12, the third colouring of it
+			local q, c, design, shade, rest = one:match("^(%d)(%a*)~?(%d*)%.?(%d*):(.*)$")
 			if not q then c, rest = one:match("^(%a*)(.*)$") end
-			local items = { colour = c, quality = tonumber(q) }
+			local items = { colour = c, quality = tonumber(q), design = tonumber(design), shade = tonumber(shade) }
 			for id in rest:gmatch("%d+") do items[#items + 1] = tonumber(id) end
 			if items[1] then out[#out + 1] = items items.at = #out end
 		end
@@ -63,6 +69,25 @@ local function Parse(index)
 	return parsed[index]
 end
 
+-- for Ideas.lua: the looks of one kind for one place; and the look a thing has
+function SO.LooksOf(group, part, name)
+	for i, d in ipairs(DATA) do if d[1] == group and (d[3] == part or d[2] == name) then return Parse(i) end end
+	return {}
+end
+function SO.LookByItem(id, part)
+	for i, d in ipairs(DATA) do
+		if d[3] == part then
+			for _, items in ipairs(Parse(i)) do
+				for _, other in ipairs(items) do
+					if other == id then
+						return { id = id, a = items.colour:sub(1, 1), b = items.colour:sub(2, 2), design = items.design, shade = items.shade }
+					end
+				end
+			end
+		end
+	end
+end
+
 -- the server is asked about a thing the game does not know yet
 local function Ask(id)
 	if not asker then
@@ -74,18 +99,29 @@ local function Ask(id)
 end
 
 local function Filter()
-	saved = false          -- (whatever is looked for, it is among all the looks again)
+	saved, tries = false, 0          -- (whatever is looked for, it is among all the looks again)
+	if ideas then
+		list = (arms and SO.WeaponIdeas or SO.Ideas)({ look = arms and arms.base or basis, colour = colour, style = style, quality = quality, has = Has,
+			only = (showHave ~= showNew) and (showHave and "have" or "new") or nil }) or {}
+		return
+	end
 	local all = Parse(cat)
 	local want = text:lower()
+	-- (weapons, shirts and tabards have no style)
+	local styled = style and (DATA[cat][1] ~= "Weapons" and DATA[cat][3] ~= "SHIRT" and DATA[cat][3] ~= "TABARD")
 	-- (both ticks, or neither: everything)
 	local only = (showHave ~= showNew) and (showHave and "have" or "new") or nil
 	-- (the ruleset's transmogrifier takes nothing grey or white: a look that only such things have is left out)
 	local rules = SO.Pricing()
-	if want == "" and not only and not colour and not quality and not rules then list = all return end
+	if want == "" and not only and not colour and not quality and not rules and not styled then list = all return end
 	list = {}
 	for _, items in ipairs(all) do
 		-- (a look has one colour or two)
 		local ok = (not colour) or (items.colour ~= nil and items.colour:find(colour, 1, true) ~= nil)
+		if ok and styled then
+			local d = SO.Design(items.design)
+			ok = d ~= nil and d.style == style
+		end
 		if ok and (quality or rules) then
 			-- (the list says each look's quality, that of its best thing; an older list does not, and then the game is asked)
 			local q = items.quality or select(3, GetItemInfo(items[1]))
@@ -172,7 +208,7 @@ local function Pullable(frame, pose)
 	frame:SetScript("OnMouseUp", function(self, button)
 		if pull.from == self and pull.button == button then pull:Hide() end
 		if button == "RightButton" and not self.pulled then
-			if self.look then self.onMenu(self.look) return end      -- (a saved look: its menu instead)
+			if self.look then self.onMenu(self.look) return end      -- (a saved look or an idea: its menu instead)
 			pose.turn, pose.zoom, pose.x, pose.y = 0, 0, 0, 0
 			PoseAll(pose)
 		end
@@ -324,10 +360,10 @@ PaintLook = function()
 			things[#things + 1] = { part, words }
 		end
 	end
-	-- the whole look's cost: beside the window's title, above the model
+	-- the whole look's cost: under the window's title, above the model
 	if SO.Pricing() then
-		local total, bare = SO.LookCost(look)
-		win.cost:SetText("|cffffd100Transmog Cost:|r  " .. SO.Coins(total) .. (bare > 0 and ("  |cffff4030(%d with nothing worn)|r"):format(bare) or ""))
+		local total = SO.LookCost(look)      -- (a piece with nothing worn under it says so in the list)
+		win.cost:SetText("|cffffd100Transmog Cost:|r  " .. SO.Coins(total))
 		if #things > 0 then
 			foot[#foot + 1] = ("|cff999999Kept as a set (x%d)|r"):format(SO.Ruleset().cost.set)
 			foot[#foot + 1] = "      " .. SO.CoinWords(total * SO.Ruleset().cost.set)
@@ -360,24 +396,44 @@ local function PaintSaved(cell, set)
 	Dress(cell.model, set.items, true)
 	Pose(cell.model, gridPose)
 	cell.more:SetText(n .. (n == 1 and " piece" or " pieces"))
-	cell.new:SetText("")
+	-- (an idea: its name, and how much of it is still to be found)
+	local new = 0
+	if ideas then
+		for _, id in pairs(set.arms or set.items) do if Has(id) == false then new = new + 1 end end
+		if set.arms then
+			-- (weapons: what they are called)
+			local words = {}
+			for k, id in ipairs(set.arms) do
+				local name, _, q = GetItemInfo(id)
+				words[k] = ("|cff%s%s|r"):format(QUALITY[q or 1] or "ffffff", name or "...")
+			end
+			cell.name:SetText(table.concat(words, "\n"))
+			cell.more:SetText("")
+		else
+			cell.name:SetText("|cffffd100" .. set.name .. "|r")
+		end
+	end
+	cell.new:SetText(new > 0 and ("|cffffd100" .. new .. " new|r") or "")
 end
 
 local function Paint()
 	if not win or not win:IsShown() then return end
 	local d = DATA[cat]
-	win.load:SetText(saved and "Back" or "Load")
+	win.load:SetText((saved or ideas) and "Back" or "Load")
+	-- (a suggestion is not of one kind: no button for it)
+	win.kind:Show(not ideas)
 	win.kind:SetText(saved and "Saved looks" or d and (d[1] == "Other" or d[1] == "Weapons") and d[2] or (d and (d[1] .. ": " .. d[2])) or "?")
 	local pages = math.max(1, math.ceil(#list / PER))
 	page = math.max(1, math.min(page, pages))
-	win.pageText:SetText(("%d / %d   (%d looks)"):format(page, pages, #list))
+	win.pageText:SetText((ideas and "%d / %d   (%d ideas)" or "%d / %d   (%d looks)"):format(page, pages, #list))
 	if page > 1 then win.prev:Enable() else win.prev:Disable() end
 	if page < pages then win.nxt:Enable() else win.nxt:Disable() end
 	waiting = false
 	for k, cell in ipairs(cells) do
 		local items = k <= PER and list[(page - 1) * PER + k] or nil
-		cell.items, cell.look = (not saved) and items or nil, nil
-		if saved then
+		cell.name:SetHeight(arms and 40 or 26)      -- (two weapons, and either name may take two lines)
+		cell.items, cell.look = (not saved and not ideas) and items or nil, nil
+		if saved or ideas then
 			PaintSaved(cell, items)
 		elseif items then
 			local id = items[1]
@@ -432,10 +488,10 @@ end
 local function Load(set)
 	look = {}
 	for part, id in pairs(set.items) do look[part] = id end
-	win.editing = set.name
+	win.editing = (not ideas) and set.name or arms and arms.name or nil          -- (an idea has no name of its own yet: "Save" asks for one)
 	bare = true
 	PaintLook()
-	SavedNames()
+	if saved then SavedNames() end
 end
 
 -- the grid with your saved looks, or back to all looks
@@ -444,9 +500,79 @@ local function ShowSaved(on)
 		SO.Print("you have no saved looks yet. \"Save\" keeps what the model at the left has on.")
 		on = false
 	end
-	page = 1
+	page, ideas, arms, tries = 1, false, nil, 0
 	if on then saved, list = true, SO.Looks() else Filter() end
 	Paint()
+end
+
+-- whole looks that go together. The look they go with is the one that was there when they were first asked for (one of
+-- the ideas, clicked, is only looked at): asked for again, they stay as they are
+local function Suggest()
+	local before = arms and arms.back
+	arms = nil
+	if before and before.ideas then page = before.page end
+	if not ideas or (before and not before.ideas) then
+		basis, page = nil, 1
+		for part, id in pairs(look) do basis = basis or {} basis[part] = id end
+	end
+	ideas = true
+	Filter()
+	if #list == 0 then
+		SO.Print("nothing goes together with what is asked for: try another colour or style, or \"Collected\" without its tick.")
+	end
+	Paint()
+end
+
+-- one look with weapons that go with it, a different one in each picture. set: a look of the grid (nil: the one at the left)
+local function SuggestArms(set)
+	if not (arms and not set) then
+		local base = {}
+		local from = set and set.items or OnModel()
+		if not next(from) then from = SO.WornLook() end
+		for part, id in pairs(from) do base[part] = id end
+		base.MAINHAND, base.OFFHAND, base.RANGED = nil, nil, nil
+		-- (from the weapons of one look to those of another, "Back" still goes to where the first was)
+		arms = { base = base, name = set and (saved and set.name or arms and arms.name) or not set and win.editing or nil, back = arms and arms.back or { ideas = ideas, saved = saved, list = list, page = page, basis = basis } }
+		page = 1
+	end
+	ideas = true
+	Filter()
+	if #list == 0 then
+		SO.Print("no weapons found for this look. They are of the kinds you hold now, so hold some; or try another colour, or \"Collected\" without its tick.")
+	end
+	Paint()
+end
+
+-- "Load", which is "Back" while there is something to go back from
+local function LoadOrBack()
+	if arms then
+		local b = arms.back
+		arms = nil
+		ideas, saved, list, page, basis, tries = b.ideas, b.saved, b.list, b.page, b.basis, 0
+		if saved then list = SO.Looks() end
+		Paint()
+	else
+		ShowSaved(not saved and not ideas)
+	end
+end
+
+local function PutBack()
+	gridPose.turn, gridPose.zoom, gridPose.x, gridPose.y = 0, 0, 0, 0
+	PoseAll(gridPose)
+end
+
+-- a right-click on an idea
+local ideaMenu
+local function IdeaMenu(set)
+	ideaMenu = ideaMenu or CreateFrame("Frame", "ShaggyOutfitsIdeaMenu", UIParent, "UIDropDownMenuTemplate")
+	local menu = {
+		{ text = set.arms and "This look" or set.name, isTitle = true, notCheckable = true },
+		{ text = "Put it at the left", notCheckable = true, func = function() Load(set) end },
+	}
+	if not set.arms then menu[#menu + 1] = { text = "Suggest weapons", notCheckable = true, func = function() SuggestArms(set) end } end
+	menu[#menu + 1] = { text = "Reset the view", notCheckable = true, func = PutBack }
+	menu[#menu + 1] = { text = CANCEL or "Cancel", notCheckable = true }
+	EasyMenu(menu, ideaMenu, "cursor", 0, 0, "MENU")
 end
 
 local function Keep(name, items)
@@ -464,7 +590,12 @@ local function Save()
 		SO.Print("the model has nothing on: click looks in the grid, or \"My gear\" for what you are wearing.")
 		return
 	end
-	SO.AskName("A name for this look:", win.editing or "", function(name)
+	-- (said where it is seen: in the box that asks for the name)
+	local ask = "A name for this look:"
+	if not bare and not SO.Char().overRead then
+		ask = "Your transmogs are not known yet, so this saves the gear under them.\nTo save the transmogs: cancel, open the transmogrifier's menu once, then save.\n\n" .. ask
+	end
+	SO.AskName(ask, win.editing or "", function(name)
 		local there = SO.FindLook((name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.NAME_MAX))
 		if there and there.name ~= win.editing then
 			SO.AskSure(("There is a look called \"%s\" already. Replace it?"):format(there.name), function() Keep(name, items) end)
@@ -482,6 +613,8 @@ local function SavedMenu(set)
 		{ text = set.name, isTitle = true, notCheckable = true },
 		{ text = "Load", notCheckable = true, func = function() Load(set) end },
 		{ text = "Dressing room", notCheckable = true, func = function() SO.TryLook(set.name) end },
+		{ text = "Suggest weapons", notCheckable = true, func = function() SuggestArms(set) end },
+		{ text = "Reset the view", notCheckable = true, func = PutBack },
 		{ text = "Rename", notCheckable = true, func = function()
 			SO.AskName("Another name for \"" .. set.name .. "\":", set.name, function(name)
 				local ok, why = SO.RenameLook(set.name, name)
@@ -499,7 +632,7 @@ function SO.LookRenamed(was, new) if win and win.editing == was then win.editing
 local function Turn(by)
 	local to = math.max(1, math.min(math.max(1, math.ceil(#list / PER)), page + by))
 	if to == page then return end
-	page = to
+	page, tries = to, 0
 	Paint()
 end
 -- (something was saved, renamed or deleted, or your gear changed)
@@ -513,7 +646,7 @@ SO.LooksRefresh = function()
 end
 
 local function SetKind(index)
-	cat, page = index, 1
+	cat, page, ideas, arms = index, 1, false, nil
 	Filter()
 	Paint()
 end
@@ -554,9 +687,9 @@ local function Cell(k)
 	local hi = cell:CreateTexture(nil, "HIGHLIGHT")
 	hi:SetAllPoints()
 	hi:SetTexture(1, 1, 1, 0.08)
-	cell.onMenu = SavedMenu
+	cell.onMenu = function(set) if ideas then IdeaMenu(set) else SavedMenu(set) end end
 	cell:SetScript("OnEnter", function(self)
-		if self.look then SO.LookTip(self, "Click: load it.  Right-click: rename, delete.") return end
+		if self.look then SO.LookTip(self, ideas and "Click: to the left, to look at it, change it or save it.  Right-click: suggest weapons, reset the view." or "Click: load it.  Right-click: suggest weapons, rename, delete.") return end
 		if not self.items then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetHyperlink("item:" .. self.items[1])
@@ -609,7 +742,7 @@ local function Layout()
 	end
 	-- the pages: in the middle of the foot, or as far right of "My gear" as they must be in a narrow window
 	win.pageText:ClearAllPoints()
-	win.pageText:SetPoint("BOTTOM", win, "BOTTOM", math.max(0, 392 - w / 2), 16)      -- (clear of the four buttons)
+	win.pageText:SetPoint("BOTTOM", win, "BOTTOM", math.max(0, 792 - w / 2), 16)      -- (clear of the six buttons)
 	local db = SO.DB()
 	db.looksW, db.looksH = math.floor(w + 0.5), math.floor(h + 0.5)
 	FitParts()
@@ -723,9 +856,9 @@ end
 local function Create()
 	win = CreateFrame("Frame", "ShaggyOutfitsLooksWindow", UIParent)
 	local db = SO.DB()
-	-- (the smallest: as wide as the row at the top needs, with the ruleset's tick at its end, and as tall as leaves the list
+	-- (the smallest: as wide as the row at the foot needs, and as tall as leaves the list
 	-- under the model some room)
-	local minW, minH = 834, 456
+	local minW, minH = 944, 456
 	local maxW, maxH = LEFT + MAX_COLS * (CELL_W + 4) + 8 + 120, TOP + MAX_ROWS * (CELL_H + 4) + FOOT - 4 + 180
 	win:SetWidth(math.max(minW, math.min(maxW, db.looksW or 947)))
 	win:SetHeight(math.max(minH, math.min(maxH, db.looksH or 572)))
@@ -751,14 +884,14 @@ local function Create()
 	title:SetText("Looks")
 	win.cost = win:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	win.cost.skinSize = 14
-	win.cost:SetPoint("LEFT", title, "RIGHT", 18, 0)
+	win.cost:SetPoint("TOPLEFT", 16, -37)      -- (under the title: beside it, a long one went under the buttons)
 	local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 0, 0)
 
 	-- at the left: the look so far
 	preview = CreateFrame("DressUpModel", nil, win)
-	preview:SetWidth(226) preview:SetHeight(300)
-	preview:SetPoint("TOPLEFT", 12, -44)
+	preview:SetWidth(226) preview:SetHeight(290)
+	preview:SetPoint("TOPLEFT", 12, -54)
 	local pb = preview:CreateTexture(nil, "BACKGROUND")
 	pb:SetAllPoints()
 	pb:SetTexture(0, 0, 0, 0.5)
@@ -792,29 +925,34 @@ local function Create()
 		GameTooltip:Show()
 	end)
 	price:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	local load = Button(win, "Load", 58, function() ShowSaved(not saved) end, "Your saved looks, in the grid: click one to have it at the left again. Click this once more for all looks.")
+	local load = Button(win, "Load", 58, LoadOrBack, "Your saved looks, in the grid: click one to have it at the left again. Click this once more for all looks.")
 	load:SetPoint("LEFT", save, "RIGHT", 4, 0)
 	win.load = load
 	local clear = Button(win, "Clear", 62, function()
 		-- (everything goes: the look, and your own gear if "My gear" had put it on)
-		look = {}
+		look, basis = {}, nil
 		win.editing = nil
 		bare = true
+		if ideas then page = 1 Filter() end
 		Paint()
 	end, "Takes everything out of the look, and your own gear off the models.")
 	clear:SetPoint("LEFT", load, "RIGHT", 4, 0)
-	local own = Button(win, "My gear", 78, function() bare = not bare PaintLook() Paint() end, "With or without what you are wearing under the look. With it on, \"Save\" keeps your gear as well.")
+	local own = Button(win, "My gear", 78, function() bare = not bare PaintLook() Paint() end, "With or without what you are wearing under the look. With it on, \"Save\" keeps your gear as well, with the looks it is transmogrified to. (Those are read each time you open the transmogrifier's menu.)")
 	own:SetPoint("LEFT", clear, "RIGHT", 4, 0)
+	local ask = Button(win, "Suggest", 78, Suggest, "Whole looks that go together, in the grid. What is in the look at the left stays, and the rest is made to go with it; a look that is nearly whole gives others like it. The colours, the style and \"Collected\" or \"Not collected\" at the top are kept to. By name, from A to Z.")
+	ask:SetPoint("LEFT", own, "RIGHT", 4, 0)
+	local armed = Button(win, "Suggest weapons", 130, function() SuggestArms() end, "The look at the left with weapons that go with its colours, different ones in each picture. They are of the kinds you hold now: the look of a sword goes on a sword only. By name, from A to Z. For a look in the grid (a suggestion, or one you have saved): right-click it.")
+	armed:SetPoint("LEFT", ask, "RIGHT", 4, 0)
 
 	-- at the top: the kind, the search, the pages
 	local kind = Button(win, "", 200, KindMenu, "Where it is worn and what it is made of.")
 	kind:SetPoint("TOPLEFT", LEFT, -34)
-	win.kind = { SetText = function(_, t) kind:SetText(t) end }
+	win.kind = { SetText = function(_, t) kind:SetText(t) end, Show = function(_, on) if on then kind:Show() else kind:Hide() end end }
 	local box = CreateFrame("EditBox", "ShaggyOutfitsLooksSearch", win, "InputBoxTemplate")
 	box:SetWidth(150) box:SetHeight(20)
 	box:SetPoint("LEFT", kind, "RIGHT", 16, 0)
 	box:SetAutoFocus(false)
-	box:SetScript("OnTextChanged", function(self) text = self:GetText() or "" page = 1 Filter() Paint() end)
+	box:SetScript("OnTextChanged", function(self) text = self:GetText() or "" page = 1 if text ~= "" then ideas, arms = false, nil end Filter() Paint() end)
 	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEnter", function(self)
@@ -932,6 +1070,28 @@ local function Create()
 	qButton:SetWidth(kind:GetWidth())
 	QLabel()
 
+	-- the style: above the search box
+	local sMenu, sButton
+	local function SLabel()
+		local name
+		for _, s in ipairs(SO.STYLES) do if s[1] == style then name = s[2] end end
+		sButton:SetText(name or "Any style")
+	end
+	sButton = Button(win, "", 120, function()
+		sMenu = sMenu or CreateFrame("Frame", "ShaggyOutfitsStyleMenu", UIParent, "UIDropDownMenuTemplate")
+		local function Pick(to) style = to page = 1 SLabel() Filter() Paint() end
+		local menu = { { text = "Any style", checked = not style and true or nil, func = function() Pick(nil) end } }
+		for _, s in ipairs(SO.STYLES) do
+			menu[#menu + 1] = { text = s[2], checked = (style == s[1]) and true or nil, func = function() Pick(s[1]) end }
+		end
+		menu[#menu + 1] = { text = CANCEL or "Cancel", notCheckable = true }
+		EasyMenu(menu, sMenu, "cursor", 0, 0, "MENU")
+	end, "Only armour and cloaks of one style: where the design comes from.")
+	-- (level with the quality, and as wide as the search box under it)
+	sButton:SetPoint("LEFT", qButton, "RIGHT", 10, 0)
+	sButton:SetPoint("RIGHT", box, "RIGHT", 2, 23)
+	SLabel()
+
 	-- the pages: in the middle of the window's foot
 	win.pageText = win:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	win.pageText.skinSize = 14
@@ -982,7 +1142,8 @@ local function Create()
 		if not waiting then return end
 		wait = wait + e
 		if wait < 0.6 then return end
-		wait = 0
+		wait, tries = 0, tries + 1
+		if tries > 25 then waiting = false return end          -- (what the server does not tell by now, it does not have)
 		Paint()
 	end)
 	if ShaggySkin and ShaggySkin.Dress then pcall(ShaggySkin.Dress, win) end
@@ -1002,12 +1163,4 @@ function SO.ToggleLooks()
 	win:Show()
 	Filter()
 	Paint()
-end
-
--- a transmog set, back in the Looks window to be changed
-function SO.EditLook(name)
-	local set = SO.FindLook(name)
-	if not set then return end
-	if not win or not win:IsShown() then SO.ToggleLooks() end
-	if win then Load(set) end
 end

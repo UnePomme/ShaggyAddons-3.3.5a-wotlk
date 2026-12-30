@@ -74,7 +74,28 @@ local stanceBar
 local function StanceBar()
 	local list = {}
 	for i = 1, NUM_SHAPESHIFT_SLOTS or 10 do list[i] = _G["ShapeshiftButton" .. i] end
+	-- the frame around each icon: the game makes it bigger (64 instead of 50) whenever its own bottom left bar is not shown,
+	-- so as to fit the art it draws behind the stances then. That art is not here, so the frame keeps the size that fits:
+	-- 57.5 (a little roomier than the game's own 50), or what "Frame size" in the bar's settings makes of it
+	local frames = {}
+	for _, b in ipairs(list) do
+		local frame = _G[b:GetName() .. "NormalTexture"] or b:GetNormalTexture()
+		if frame then
+			local function Fit(self)
+				if self.shaggyFit then return end
+				self.shaggyFit = true
+				local size = 57.5 * (stanceBar and stanceBar.cfg.frame or 1)
+				self:SetWidth(size) self:SetHeight(size)
+				self.shaggyFit = nil
+			end
+			hooksecurefunc(frame, "SetWidth", Fit)
+			hooksecurefunc(frame, "SetHeight", Fit)
+			frames[#frames + 1] = function() Fit(frame) end
+		end
+	end
 	stanceBar = ButtonsBar("stance", "Stance bar", list, 30, 30, "SecureHandlerStateTemplate")
+	stanceBar.Frames = function() for _, f in ipairs(frames) do f() end end
+	stanceBar.Frames()
 	stanceBar.visBase = "[novehicleui,nobonusbar:5] show; hide"
 	stanceBar.only = function(b) return b:GetID() <= GetNumShapeshiftForms() end
 	stanceBar.Enable = function(self)
@@ -153,7 +174,7 @@ local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR_TEXTURE = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local SPARK = MEDIA .. [[statusbars\DiabolicUI_StatusBar_128x128_Spark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 
 -- the Blizzard look: the game's own status bar texture and colours inside a plain tooltip-style border
 local BLIZ_TEXTURE = [[Interface\TargetingFrame\UI-StatusBar]]

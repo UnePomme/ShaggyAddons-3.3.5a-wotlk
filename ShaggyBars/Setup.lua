@@ -16,8 +16,8 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local TEX = MEDIA .. [[textures\DiabolicUI_]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
-local TITLE = MEDIA .. [[fonts\ExocetRoundO.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local TITLE = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 local GAMEFONT = [[Fonts\FRIZQT__.TTF]]
 local EDGE = TEX .. "Tooltip_Small"
 local GAMEBAR = [[Interface\TargetingFrame\UI-StatusBar]]
@@ -375,7 +375,7 @@ local function Read(set)
 end
 
 -- what stands over the action bars goes up or down with the art
-local ABOVE = { "castplayer", "castpet", "castfocus", "casttarget", "swing", "stance", "pet", 9 }
+local ABOVE = { "castplayer", "castpet", "castfocus", "casttarget", "swing", "combo", "stance", "pet", 9 }
 local function Lift(set, by)
 	if by == 0 then return end
 	for _, id in ipairs(ABOVE) do

@@ -4,8 +4,8 @@
 	Every addon's minimap button is tucked away behind one gear button on the minimap edge.
 	  - Hover the gear: one list of all of them. Hover a line: that addon's own tooltip.
 	    Click a line: the same as clicking its button (left and right click both pass through).
-	  - The tick in front of a name switches that addon on or off for this character (the game applies it at
-	    the next reload; a "Reload UI" line appears at the bottom when something changed).
+	  - Addons are switched on and off in the ShaggyHub window. A name in grey is off after the next reload, and a "Reload UI"
+	    line appears at the bottom when something changed there.
 	  - The Shaggy addons with a window of their own are listed too (click opens it), and the last line opens
 	    the ShaggyHub window.
 	  - Drag the gear around the minimap. Alt-click it to put the original buttons back (again to tuck them away).
@@ -78,7 +78,7 @@ end
 local RENAME = { questie = "Questie Tracker", attunebroker = "Attune", healbotmm = "HealBot" }
 
 -- ------------------------------------------------------------------------------------------------
--- which addon a line belongs to (for its tick): the name the game knows it by, or its title
+-- which addon a line belongs to: the name the game knows it by, or its title
 -- ------------------------------------------------------------------------------------------------
 local addons   -- { name, key, tkey }
 local function Addons()
@@ -152,9 +152,9 @@ end
 local ICONS = {
 	ShaggyAccounting = "INV_Misc_Coin_02", ShaggyAlert = "INV_Misc_Bell_01", ShaggyAuctions = "INV_Hammer_20", ShaggyBags = "INV_Misc_Bag_08",
 	ShaggyAnalytics = "INV_Misc_Note_01", ShaggyBars = "Ability_Warrior_OffensiveStance", ShaggyBuffs = "Spell_Holy_GreaterBlessingofKings", ShaggyCalendar = "INV_Misc_PocketWatch_01", ShaggyDisenchant = "INV_Enchant_Disenchant",
-	ShaggyGames = "INV_Misc_Dice_01", ShaggyGuild = "INV_Shirt_GuildTabard_01", ShaggyJournal = "INV_Misc_Book_09", ShaggyLoot = "INV_Box_02", ShaggyMacro = "Trade_Engineering",
+	ShaggyGames = "INV_Misc_Dice_01", ShaggyGiveaways = "INV_Misc_Gift_01", ShaggyGuild = "INV_Shirt_GuildTabard_01", ShaggyJournal = "INV_Misc_Book_09", ShaggyLoot = "INV_Box_02", ShaggyMacro = "Trade_Engineering",
 	ShaggyMail = "INV_Letter_15", ShaggyMaps = "INV_Misc_Map_01", ShaggyMessenger = "Ability_Warrior_RallyingCry", ShaggyOutfits = "INV_Chest_Cloth_17",
-	ShaggyProfile = "INV_Misc_GroupLooking", ShaggyRecipes = "INV_Scroll_03", ShaggyStats = "Spell_Holy_WordFortitude", ShaggyTalents = "Ability_Marksmanship",
+	ShaggyProfile = "INV_Misc_GroupLooking", ShaggyRaids = "INV_Misc_Head_Dragon_01", ShaggyRecipes = "INV_Scroll_03", ShaggyStats = "Spell_Holy_WordFortitude", ShaggyTalents = "Ability_Marksmanship",
 	ShaggyTooltips = "INV_Misc_Spyglass_03", ShaggyTranslate = "INV_Misc_Book_06",
 }
 
@@ -258,13 +258,24 @@ list:SetBackdropColor(0, 0, 0, .9)
 list:SetBackdropBorderColor(.6, .6, .6)
 list:EnableMouse(true)
 list:Hide()
-local title = list:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-title:SetPoint("TOPLEFT", 10, -8)
-title:SetText("ShaggyHub")
-title.skinSize = 19
+-- two frames in it, each with its name: the Shaggy addons, and all others
+local function Box(words)
+	local b = CreateFrame("Frame", nil, list)
+	b:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8X8]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]], tile = true, tileSize = 16, edgeSize = 12,
+		insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+	b:SetBackdropColor(0, 0, 0, 0.25)
+	b:SetBackdropBorderColor(0.6, 0.5, 0.35)
+	b.shaggyNoDress = true
+	b.title = list:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	b.title:SetText(words)
+	b.title.skinSize = 18
+	b.title:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 6, 2)
+	return b
+end
+local mine, others = Box("ShaggyAddons"), Box("Other Addons")
 local hint = list:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 hint.skinSize = 14
-hint:SetText("Tick: addon on or off (after a reload).  Alt-click the gear: buttons back on the minimap.")
+hint:SetText("Alt-click the gear: buttons back on the minimap.")
 local rows = {}
 local startState = {}   -- addon -> on when the game loaded
 -- the command that opens a Shaggy addon: the last word of its notes ("... /sbags")
@@ -272,7 +283,7 @@ local function Command(owner)
 	if type(owner) ~= "string" or not owner:find("^Shaggy") then return nil end
 	return (" " .. (GetAddOnMetadata(owner, "Notes") or "")):match(".*%s(/%a+)")
 end
-local HUB_ENTRY = { name = "Open ShaggyHub...", command = "/shaggyhub", icon = [[Interface\Icons\INV_Misc_Book_11]], hub = true }
+local HUB_ENTRY = { name = "ShaggyHub", command = "/shaggyhub", icon = [[Interface\Icons\INV_Misc_Book_11]], hub = true }
 local ERRORS_ENTRY = { name = "Errors", icon = [[Interface\Icons\INV_Misc_Note_01]], errors = true }
 local RELOAD_ENTRY = { name = "|cffff8040Reload UI|r", command = "to apply the changes", icon = [[Interface\Icons\Spell_Holy_Resurrection]], reload = true }
 
@@ -296,7 +307,7 @@ local function ShowAddonTooltip(row, e)
 		GameTooltip:AddLine(e.hub and "ShaggyHub" or e.reload and "Reload UI" or e.name)
 		if e.notes then GameTooltip:AddLine(e.notes, .8, .8, .8, true) end
 		GameTooltip:AddLine(e.hub and "Click: every Shaggy addon, its version, on/off and Open"
-			or e.reload and "Click: reload the interface so the ticks take effect" or "Click: open its window", 1, 1, 1, true)
+			or e.reload and "Click: reload the interface so that the changes take effect" or "Click: open its window", 1, 1, 1, true)
 		GameTooltip:Show()
 		return
 	end
@@ -359,31 +370,9 @@ local function Row(i)
 	r:SetHeight(ROW)
 	r:RegisterForClicks("AnyUp")
 	r:SetHighlightTexture([[Interface\QuestFrame\UI-QuestTitleHighlight]], "ADD")
-	-- the tick: this line's addon on or off
-	r.check = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
-	r.check:SetWidth(20) r.check:SetHeight(20)
-	r.check:SetPoint("LEFT", 0, 0)
-	r.check:SetScript("OnClick", function(self)
-		local e = r.entry
-		if not (e and e.owner) then return end
-		if startState[e.owner] == nil then startState[e.owner] = IsOn(e.owner) end
-		if self:GetChecked() then EnableAddOn(e.owner) else DisableAddOn(e.owner) end
-		Fill()
-		if H.Refresh then H.Refresh() end
-	end)
-	r.check:SetScript("OnEnter", function(self)
-		local e = r.entry
-		if not (e and e.owner) then return end
-		GameTooltip:SetOwner(self, "ANCHOR_NONE")
-		GameTooltip:SetPoint("TOPRIGHT", list, "TOPLEFT", -2, 0)
-		GameTooltip:AddLine(e.owner)
-		GameTooltip:AddLine(IsOn(e.owner) and "On. Untick to switch it off (after a reload)." or "Off. Tick to switch it on (after a reload).", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	r.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetWidth(18) r.icon:SetHeight(18)
-	r.icon:SetPoint("LEFT", 22, 0)
+	r.icon:SetPoint("LEFT", 4, 0)
 	r.text = r:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	r.text.skinSize = 17
 	-- under it, in grey, its command
@@ -399,61 +388,82 @@ end
 
 Fill = function()
 	Scan()
-	local lines = {}
-	for _, e in ipairs(entries) do lines[#lines + 1] = e end
-	lines[#lines + 1] = HUB_ENTRY
+	-- (the entries are in the order of the alphabet already; ShaggyHub itself takes its place among them)
+	local shaggy, other, below = {}, {}, {}
+	local placed
+	for _, e in ipairs(entries) do
+		local own = e.owner and e.owner:find("^Shaggy") or Squash(e.name):find("^shaggy")
+		if own and not placed and e.name:lower() > "shaggyhub" then placed = true shaggy[#shaggy + 1] = HUB_ENTRY end
+		tinsert(own and shaggy or other, e)
+	end
+	if not placed then shaggy[#shaggy + 1] = HUB_ENTRY end
 	-- the error log, when something was caught this session
 	local caught = ShaggyHubErrors and ShaggyHubErrors.Count and ShaggyHubErrors.Count() or 0
 	if caught > 0 then
 		ERRORS_ENTRY.name = "|cffff6060Errors (" .. caught .. ")|r"
-		lines[#lines + 1] = ERRORS_ENTRY
+		below[#below + 1] = ERRORS_ENTRY
 	end
-	if Changed() then lines[#lines + 1] = RELOAD_ENTRY end
-	-- columns of up to 18 lines so a long list still fits on screen
-	local n = #lines
-	-- (with a place kept for "Reload UI", so that the window stays the size it is when a tick changes)
-	local places = n + (lines[n] == RELOAD_ENTRY and 0 or 1)
-	local cols = math.max(1, math.ceil(places / 18))
-	local perCol = math.max(1, math.ceil(places / cols))
-	local colW = 170
-	for i, e in ipairs(lines) do
-		local r = Row(i)
-		r.entry = e
-		r.icon:SetTexture(e.icon)
-		-- (an icon of the game without its own thin frame; a button's picture as it is)
-		if type(e.icon) == "string" and e.icon:lower():find("^interface\\icons\\") then r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) else r.icon:SetTexCoord(0, 1, 0, 1) end
-		r.text:SetText(e.name)
-		local command = e.command or Command(e.owner)
-		r.sub:SetText(command or "")
-		r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, command and 5 or 0)
-		if e.owner then
-			local on = IsOn(e.owner)
-			r.check:SetChecked(on)
-			r.check:Show()
+	if Changed() then below[#below + 1] = RELOAD_ENTRY end
+	local n = 0
+	for _, lines in ipairs({ other, shaggy, below }) do
+		for _, e in ipairs(lines) do
+			n = n + 1
+			local r = Row(n)
+			r.entry = e
+			r.icon:SetTexture(e.icon)
+			-- (an icon of the game without its own thin frame; a button's picture as it is)
+			if type(e.icon) == "string" and e.icon:lower():find("^interface\\icons\\") then r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) else r.icon:SetTexCoord(0, 1, 0, 1) end
+			r.text:SetText(e.name)
+			local command = e.command or Command(e.owner)
+			r.sub:SetText(command or "")
+			r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, command and 5 or 0)
 			-- switched off (loads no more after a reload): grey
-			if on then r.text:SetTextColor(1, 1, 1) else r.text:SetTextColor(.5, .5, .5) end
-		else
-			r.check:Hide()
-			r.text:SetTextColor(1, 1, 1)
+			if e.owner and not IsOn(e.owner) then r.text:SetTextColor(.5, .5, .5) else r.text:SetTextColor(1, 1, 1) end
 		end
 	end
+	for i = n + 1, #rows do rows[i]:Hide() end
 	-- the Shaggy look first (it changes the font), then measured
 	if ShaggySkin and ShaggySkin.Dress then ShaggySkin.Dress(list) end
-	for i = 1, n do colW = math.max(colW, rows[i].text:GetStringWidth() + 54) end
-	for i = 1, n do
-		local r = rows[i]
-		local c = math.floor((i - 1) / perCol)
-		local y = (i - 1) % perCol
-		r:ClearAllPoints()
-		r:SetWidth(colW)
-		r:SetPoint("TOPLEFT", 6 + c * colW, -26 - y * ROW)
-		r:Show()
+	-- the two frames stand side by side (the others at the left), each in columns of up to 16 lines, so that a long list still fits on the screen
+	local at, x, low = 0, 7, -8
+	local function Put(lines, left, y, colW, perCol)
+		for k = 1, #lines do
+			local r = rows[at + k]
+			r:SetFrameLevel(list:GetFrameLevel() + 3)
+			r:ClearAllPoints()
+			r:SetWidth(colW)
+			r:SetPoint("TOPLEFT", left + math.floor((k - 1) / perCol) * colW, y - (k - 1) % perCol * ROW)
+			r:Show()
+		end
+		at = at + #lines
 	end
-	for i = n + 1, #rows do rows[i]:Hide() end
+	for _, group in ipairs({ { others, other }, { mine, shaggy } }) do
+		local box, lines = group[1], group[2]
+		if #lines > 0 then
+			local colW = math.max(130, box.title:GetStringWidth() + 6)
+			for k = 1, #lines do colW = math.max(colW, rows[at + k].text:GetStringWidth() + 42) end
+			local cols = math.ceil(#lines / 16)
+			local perCol = math.ceil(#lines / cols)
+			box:ClearAllPoints()
+			box:SetPoint("TOPLEFT", x, -28)
+			box:SetWidth(cols * colW + 12)
+			box:SetHeight(perCol * ROW + 12)
+			box:SetFrameLevel(list:GetFrameLevel() + 1)
+			box:Show() box.title:Show()
+			Put(lines, x + 6, -34, colW, perCol)
+			x = x + cols * colW + 12 + 8
+			low = math.min(low, -28 - perCol * ROW - 12)
+		else box:Hide() box.title:Hide() end
+	end
+	low = low - 6
+	if #below > 0 then
+		Put(below, 13, low, 260, #below)
+		low = low - #below * ROW - 4
+	end
 	hint:ClearAllPoints()
-	hint:SetPoint("TOPLEFT", 10, -30 - perCol * ROW)
-	list:SetWidth(math.max(cols * colW + 12, hint:GetStringWidth() + 20))
-	list:SetHeight(46 + perCol * ROW)
+	hint:SetPoint("TOPLEFT", 12, low)
+	list:SetWidth(math.max(x - 1, hint:GetStringWidth() + 24))
+	list:SetHeight(-low + 22)
 end
 
 local function Open()

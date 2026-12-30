@@ -27,7 +27,7 @@ local W, H, ICON, ROOM, BTN, LINE, scale = WIDE, 62, 50, WIDE - 70, 26, 14, BASE
 local function Measure()
 	local db = SL.DB()
 	scale = BASE * (db.rollTall or 1)
-	BTN = floor(26 * (db.rollIcon or 1) + 0.5)
+	BTN = floor(32.5 * (db.rollIcon or 1) + 0.5)
 	LINE = floor(14 * (db.rollText or 1) + 0.5)
 	-- (the bar gets taller when bigger buttons or text need it, and is never too narrow for the buttons)
 	H = 62 + max(0, BTN - 28) + max(0, LINE - 14)

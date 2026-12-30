@@ -957,10 +957,10 @@ local function BuildSummary(p)
 		for i = 1, SUM_ROWS do
 			local l = Text(inner, nil)
 			l:SetPoint("TOPLEFT", x - 4, 12 - i * 18)
-			l:SetWidth(w * 0.55)
+			l:SetWidth(w * 0.5)
 			local r = Text(inner, nil, "RIGHT")
-			r:SetPoint("TOPLEFT", x - 4 + w * 0.55, 12 - i * 18)
-			r:SetWidth(w * 0.45)
+			r:SetPoint("TOPLEFT", x - 4 + w * 0.5, 12 - i * 18)
+			r:SetWidth(w * 0.5)
 			c.lines[i] = { l, r }
 		end
 		function c:Fill(rows)
@@ -972,9 +972,9 @@ local function BuildSummary(p)
 		end
 		return c
 	end
-	p.gold = Column(8, 230, "Gold")
-	p.income = Column(270, 220, "Income")
-	p.expense = Column(520, 220, "Expenses")
+	p.gold = Column(8, 260, "Gold")
+	p.income = Column(300, 270, "Income")
+	p.expense = Column(602, 270, "Expenses")
 end
 
 local function FillSummary(p)
@@ -1209,7 +1209,7 @@ local function BuildItems(p)
 	p.total = Text(p, nil, "RIGHT")
 	p.total:SetPoint("BOTTOMRIGHT", p.list.heads[8], "TOPRIGHT", 0, 4)
 	p.foot = Text(p, "small", "RIGHT")
-	p.foot:SetText("Sell-through: sold out of all listed. Click a column to sort.")
+	p.foot:SetText("Sell-through: sold out of all listed.")
 	p.export = Button(p, "Export CSV", 100, function()
 		local out = { "Item,Sold,Average sale (gold),Bought,Average buy (gold),Profit each (gold),Sell-through %,Earned (gold)" }
 		for _, d in ipairs(p.list.data) do

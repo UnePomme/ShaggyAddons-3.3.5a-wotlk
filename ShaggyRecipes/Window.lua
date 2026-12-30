@@ -67,7 +67,9 @@ local function Filter()
 		local st
 		if ok then
 			st = SR.Status(r)
-			if (db.hideKnown and st == "known") or (db.canOnly and st ~= "can") then ok = false end
+			-- (a favorite is shown whether it can be learned or not)
+			if db.favOnly then ok = SR.IsFav(SR.FavKey(r))
+			elseif (db.hideKnown and st == "known") or (db.canOnly and st ~= "can") then ok = false end
 		end
 		if ok then
 			local vendors = SR.Vendors(r, not db.mySide)
@@ -187,6 +189,8 @@ local function PaintList()
 				right = "|cff999999" .. (D.skills[r[SR.SKILL]] or "") .. "|r  " .. right
 			end
 			row.right:SetText(right)
+			row.star:Put(SR.FavKey(r))
+			row.glass:Put(SR.FavKey(r), st == "known")
 			-- the picture of what it makes, then the name
 			row.name:SetText(QualityHex(r[SR.QUALITY]) .. r[SR.NAME] .. "|r")
 			local icon = SR.Icon(r)
@@ -294,6 +298,7 @@ local function Create()
 	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	search:SetScript("OnEnter", function(self) Tip(self, "Search", "Part of a recipe's name.") end)
 	search:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	Check(372, -44, "favOnly", "Favorites only", "Only the recipes with a gold star, also those you know or cannot learn yet. Click the star of a recipe to make it a favorite.")
 	Check(14, -70, "hideKnown", "Hide what I know", "Recipes this character has already learned are left out.")
 	Check(150, -70, "canOnly", "Only what I can learn now", "Only recipes this character has the skill (and the standing) for, and does not know yet.")
 	Check(340, -70, "here", "Sold in this zone", "Only recipes a vendor in the zone you are in sells.")
@@ -341,7 +346,11 @@ local function Create()
 		hl:SetVertexColor(1, 1, 1, 0.10)
 		r.right = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 		r.right.skinSize = 11
-		r.right:SetPoint("RIGHT", -4, 0)
+		r.right:SetPoint("RIGHT", -42, 0)
+		r.star = SR.Star(r, 14)
+		r.star:SetPoint("RIGHT", -3, 0)
+		r.glass = SR.Glass(r, 15)
+		r.glass:SetPoint("RIGHT", -20, 0)
 		r.name = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 		r.name.skinSize = 12
 		r.icon = r:CreateTexture(nil, "ARTWORK")

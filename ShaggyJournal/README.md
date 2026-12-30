@@ -1,4 +1,4 @@
-# ShaggyJournal 1.31
+# ShaggyJournal 1.40
 
 What there is to collect and to work toward, in one window. For World of Warcraft 3.3.5a. `/sj` opens it, and so
 does the "Journal" button on the character window.

@@ -5,7 +5,7 @@
 	  Game windows   the game's own windows (character, spellbook, quest log, mail, merchant, talents...) with their
 	                 frame art in warm brown (pick a tone), and bronze borders on dialog boxes. Icons, portraits,
 	                 buttons and bars are left alone.
-	  Title font     Exocet, the Diablo title face, for window titles, zone names and other large headings
+	  Title font     A title face as if cut in stone, for window titles, zone names and other large headings
 	  Buttons        the framed buttons of all Shaggy windows: worn grey stone, or dark (with its own lit art)
 	Everything is undone when its part is switched off. Settings: ShaggyBars options > Overlay.
 	Artwork from DiabolicUI by Lars Norberg (Goldpaw), MIT License (media\LICENSE-DiabolicUI.txt).
@@ -14,8 +14,8 @@ local SB = ShaggyBars
 if not SB or SB.off then return end
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
--- Exocet with a plain round O: the original draws every O with a cross in it, which reads badly in titles
-local EXOCET = MEDIA .. [[fonts\ExocetRoundO.ttf]]
+-- The title font with a plain round O: the original draws every O with a cross in it, which reads badly in titles
+local TITLE_FACE = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 
 -- the settings: ShaggyBarsDB.overlay = { tooltips, windows, fonts, tone, buttons }
 local function OV()
@@ -362,9 +362,9 @@ local function Face(obj, key)
 	if not (obj and obj.GetFont) then return end
 	local file, size, flags = obj:GetFont()
 	if not file then return end
-	if not FontOK(EXOCET) then return end
+	if not FontOK(TITLE_FACE) then return end
 	if fontOld[key] == nil then fontOld[key] = { obj, file, size, flags } end
-	obj:SetFont(EXOCET, size, flags)
+	obj:SetFont(TITLE_FACE, size, flags)
 end
 
 local function ApplyFonts()
@@ -403,7 +403,7 @@ end
 local PARTS = {
 	{ "tooltips", "Tooltips", "A dark panel with a thin Diablo frame on item, spell and unit tooltips.", Tooltips },
 	{ "windows", "Game windows", "Character, spellbook, quests, mail, vendor, talents and other windows in warm brown. Pick the tone below.", Windows },
-	{ "fonts", "Title font", "Exocet, the Diablo title face, for window titles, zone names and other large headings.", Fonts },
+	{ "fonts", "Title font", "A title face as if cut in stone, for window titles, zone names and other large headings.", Fonts },
 }
 SB.OverlayParts = PARTS
 SB.OverlayTones = TONE_ORDER

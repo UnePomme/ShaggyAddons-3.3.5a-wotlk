@@ -26,12 +26,119 @@ function SR.DB()
 	if type(ShaggyRecipesDB) ~= "table" then ShaggyRecipesDB = {} end
 	local db = ShaggyRecipesDB
 	if type(db.chars) ~= "table" then db.chars = {} end
+	if type(db.fav) ~= "table" then db.fav = {} end
 	if db.mySide == nil then db.mySide = true end
 	if db.hideKnown == nil then db.hideKnown = true end
 	if db.canOnly == nil then db.canOnly = true end
 	if db.noGrey == nil then db.noGrey = true end
 	if db.skill == nil then db.skill = "mine" end           -- "mine", "all", or a profession's number
 	return db
+end
+
+-- ------------------------------------------------------------------------------------------------
+-- favorites: db.fav = { [key] = true }. The key is the spell that makes the thing; for a recipe a vendor sells, the spell it
+-- teaches, so that it is a favorite in the profession window too once it is learned ("r" and its number where that is not known)
+-- ------------------------------------------------------------------------------------------------
+local teaches
+function SR.FavKey(r)
+	if not teaches then
+		teaches = {}
+		for _, list in pairs(D.crafts or {}) do for _, c in ipairs(list) do if (c[5] or 0) > 0 then teaches[c[5]] = c[1] end end end
+	end
+	return teaches[r[SR.ID]] or "r" .. r[SR.ID]
+end
+function SR.IsFav(key) return key and SR.DB().fav[key] or false end
+function SR.SetFav(key, on)
+	if not key then return end
+	SR.DB().fav[key] = on and true or nil
+	if SR.Refresh then SR.Refresh() end
+	if SR.LevelPaint then SR.LevelPaint() end
+	if SR.ListStars then SR.ListStars() end
+end
+-- ------------------------------------------------------------------------------------------------
+-- tracking (the list on the screen is Tracker.lua): what this character tracks, in the order it was asked for:
+-- { { spell, how many to make, true once it is known to be learned }, ... }
+-- ------------------------------------------------------------------------------------------------
+local taken = {}
+-- what one takes: the profession, { { reagent, how many }, ... }; nil where that is not known
+function SR.Needs(key)
+	local t = taken[key]
+	if t == nil then
+		local s = D.needs and D.needs[key]
+		t = false
+		if s then
+			t = { tonumber(s:match("^%d+")), {} }
+			for item, n in s:gmatch("(%d+)x(%d+)") do tinsert(t[2], { tonumber(item), tonumber(n) }) end
+		end
+		taken[key] = t
+	end
+	if t then return t[1], t[2] end
+end
+function SR.TrackList()
+	local me = SR.Me()
+	if type(me.track) ~= "table" then me.track = {} end
+	return me.track
+end
+function SR.Tracked(key)
+	for i, t in ipairs(SR.TrackList()) do if t[1] == key then return t, i end end
+end
+function SR.Track(key, on, learned)
+	local t, i = SR.Tracked(key)
+	if on and not t and SR.Needs(key) then tinsert(SR.TrackList(), { key, 1, learned or nil })
+	elseif not on and t then tremove(SR.TrackList(), i) end
+	SR.TrackChanged()
+end
+function SR.TrackChanged()
+	if SR.TrackerSoon then SR.TrackerSoon() end
+	if SR.Refresh then SR.Refresh() end
+	if SR.LevelPaint then SR.LevelPaint() end
+	if SR.ListStars then SR.ListStars() end
+end
+
+-- a small picture to click beside a recipe: bright when on, grey when not. b:Put(key, learned) says which recipe it is for (nil:
+-- not shown). what: { picture, IsOn(key), Set(key, on, learned), words when on, words when off, { a line for each of those } }
+local function Mark(parent, size, what)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetWidth(size) b:SetHeight(size)
+	b.shaggyNoDress = true
+	b.tex = b:CreateTexture(nil, "OVERLAY")
+	b.tex:SetAllPoints()
+	b.tex:SetTexture(what[1])
+	local function Look(self, over)
+		local on = what[2](self.key)
+		self.tex:SetDesaturated(not on)
+		self.tex:SetAlpha(on and 1 or over and 0.8 or 0.3)
+	end
+	local function Tip(self)
+		local on = what[2](self.key)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(on and what[4] or what[5])
+		GameTooltip:AddLine(on and what[6][1] or what[6][2], 1, 1, 1, true)
+		GameTooltip:Show()
+	end
+	function b:Put(key, learned)
+		self.key, self.learned = key, learned
+		if key then Look(self) self:Show() else self:Hide() end
+	end
+	b:SetScript("OnClick", function(self)
+		what[3](self.key, not what[2](self.key), self.learned)
+		if self:IsShown() and self.key then Look(self, true) Tip(self) else GameTooltip:Hide() end
+	end)
+	b:SetScript("OnEnter", function(self) Look(self, true) Tip(self) end)
+	b:SetScript("OnLeave", function(self) Look(self) GameTooltip:Hide() end)
+	return b
+end
+local STAR = { [[Interface\TargetingFrame\UI-RaidTargetingIcon_1]], function(key) return SR.IsFav(key) end, function(key, on) SR.SetFav(key, on) end,
+	"A favorite", "Make it a favorite", { "Click: no longer.", "It is listed under Favorites, beside the profession window." } }
+local GLASS = { [[Interface\Minimap\Tracking\None]], function(key) return SR.Tracked(key) and true or false end, function(key, on, learned) SR.Track(key, on, learned) end,
+	"Tracked", "Track it", { "Click: no longer.", "What it takes, and how much of that you have, stays on your screen in the recipe tracker." } }
+function SR.Star(parent, size) return Mark(parent, size, STAR) end
+function SR.Glass(parent, size)
+	local b = Mark(parent, size, GLASS)
+	-- (a recipe whose reagents are not known cannot be tracked: nothing shown)
+	local Put = b.Put
+	function b:Put(key, learned) Put(self, key and SR.Needs(key) and key or nil, learned) end
+	return b
 end
 
 function SR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyRecipes|r: " .. tostring(msg)) end
@@ -361,5 +468,6 @@ SlashCmdList["SHAGGYRECIPES"] = function(msg)
 	msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
 	if msg == "pin" or msg == "pins" or msg == "clear" then SR.ClearPins()
 	elseif msg == "scan" then SR.Scan() SR.Print("reading which recipes you know.")
+	elseif msg == "track" or msg == "tracker" then if SR.TrackerHome then SR.TrackerHome() end
 	else ShaggyRecipes_Toggle() end
 end

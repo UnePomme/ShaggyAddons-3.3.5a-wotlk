@@ -42,11 +42,12 @@ local function Check(x, y, label, path, tip)
 		end)
 		c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	end
+	c.x = x
 	checks[#checks + 1] = c
 end
 
 local n = 0
-local function Slider(x, y, label, path, lo, hi, step)
+local function Slider(x, y, label, path, lo, hi, step, unit)
 	n = n + 1
 	local s = CreateFrame("Slider", "ShaggyBagsSlider" .. n, win, "OptionsSliderTemplate")
 	s:SetWidth(190) s:SetHeight(16)
@@ -56,10 +57,10 @@ local function Slider(x, y, label, path, lo, hi, step)
 	s.text = _G[s:GetName() .. "Text"]
 	_G[s:GetName() .. "Low"]:SetText("")
 	_G[s:GetName() .. "High"]:SetText("")
-	s.label, s.path, s.step = label, path, step
+	s.label, s.path, s.step, s.unit = label, path, step, unit or ""
 	s:SetScript("OnValueChanged", function(self, v)
 		v = math.floor(v / self.step + 0.5) * self.step
-		self.text:SetText(self.label .. ": " .. v)
+		self.text:SetText(self.label .. ": " .. v .. self.unit)
 		if not self.busy then Set(self.path, v) end
 	end)
 	sliders[#sliders + 1] = s
@@ -71,9 +72,10 @@ local function Head(x, y, text)
 	h:SetText(text)
 end
 
+local W, H = 520, 486
 local function Build()
 	win = CreateFrame("Frame", "ShaggyBagsOptions", UIParent)
-	win:SetWidth(520) win:SetHeight(430)
+	win:SetWidth(W) win:SetHeight(H)
 	win:SetPoint("CENTER")
 	win:SetFrameStrata("HIGH")
 	win:SetToplevel(true)
@@ -97,7 +99,8 @@ local function Build()
 	Slider(x + 4, y, "Bag columns", "columns", 6, 24, 1) y = y - 40
 	Slider(x + 4, y, "Bank columns", "bankColumns", 6, 30, 1) y = y - 40
 	Slider(x + 4, y, "Slot size", "size", 20, 64, 1) y = y - 40
-	Slider(x + 4, y, "Spacing", "spacing", 0, 8, 1) y = y - 30
+	Slider(x + 4, y, "Spacing", "spacing", 0, 8, 1) y = y - 40
+	Slider(x + 4, y, "Item numbers", "countSize", 50, 150, 5, "%") y = y - 30
 	Check(x, y, "Bag slots above the items", "bagRow") y = y - 24
 	Check(x, y, "Last slot first", "reverse") y = y - 30
 	Head(x, y, "Items") y = y - 22
@@ -119,7 +122,7 @@ local function Build()
 	Check(x, y, "In a window of ShaggyBags", "guildWindow", "Off: the game's own guild bank window.") y = y - 32
 	Head(x, y, "Junk and counts") y = y - 22
 	Check(x, y, "Coin mark on junk", "junkMark") y = y - 24
-	Check(x, y, "The window follows the mouse when its corner is pulled", "freeResize", "On: the window takes exactly the size you pull it to, and the slots fill it as well as they can. Off: as it was before, the window is only ever as large as its slots.") y = y - 24
+	Check(x, y, "Corner drag: any size", "freeResize", "On: the window takes exactly the size you pull it to, and the slots fill it as well as they can. Off: as it was before, the window is only ever as large as its slots.") y = y - 24
 	Check(x, y, "Counts in item tooltips", "counts", "How many each of your characters on this realm has, in bags and bank, and how many are in the guild bank.") y = y - 24
 
 	win:SetScript("OnShow", function()
@@ -128,8 +131,16 @@ local function Build()
 			s.busy = true
 			s:SetValue(Get(s.path) or 0)
 			s.busy = false
-			s.text:SetText(s.label .. ": " .. (Get(s.path) or 0))
+			s.text:SetText(s.label .. ": " .. (Get(s.path) or 0) .. s.unit)
 		end
+		-- as wide as its words need, in whatever font they are; and a click on the words counts too
+		local wide = W
+		for _, c in ipairs(checks) do
+			local w = c.label:GetStringWidth() or 0
+			c:SetHitRectInsets(0, -w - 4, 0, 0)
+			wide = math.max(wide, c.x + 24 + w + 20)
+		end
+		win:SetWidth(math.ceil(wide))
 	end)
 	win:Hide()
 	if ShaggySkin and ShaggySkin.Dress then ShaggySkin.Dress(win) end

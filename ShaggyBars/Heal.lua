@@ -33,7 +33,7 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]     -- the art of the Diablo target bar
 
@@ -53,6 +53,7 @@ SB.defaults.heal = {
 	incoming = true, range = true, tips = true, tipsCombat = false,
 	cure = true,             -- the little square that lights up for a debuff you can take off
 	hideParty = false,
+	vehicle = true,          -- someone in a vehicle: their frame is the vehicle's while they are in it
 }
 
 -- each raid group can be a frame of its own (moved like any bar): where they start out
@@ -77,10 +78,11 @@ local function Cfg() return bar.cfg end
 -- The Diablo target bar is drawn for a frame 346 wide and 40 high (24 with no power bar), with the name above it.
 -- A heal frame in that look is the same thing made smaller: everything is 346ths of its width.
 local function BarLook(c) return c.look ~= "box" end
+local NAME = 1.15         -- the names, against the size that goes with the frame
 local function BarParts(c)
 	local w = c.bw or 170
 	local k = w / 346
-	local nameSize = max(9, min(16, floor(16 * k + 2.5)))
+	local nameSize = max(9, min(16, floor(16 * k + 2.5))) * NAME
 	local barsH = (c.power and 40 or 24) * k
 	local is = (c.icons or 0) > 0 and (c.iconSize or 14) + 2 or 0
 	return w, floor(nameSize + 4 + barsH + is + 0.5), k, nameSize, barsH
@@ -261,6 +263,34 @@ local function UnitByName(name)
 	end
 end
 
+-- Whose life a frame shows: its own one's, or their vehicle's while they are in one that they steer. A pet's frame, if
+-- there is one, shows the one in the vehicle meanwhile. It is the swap the game's own party frames make, and the same
+-- one is asked of the clicks ("toggleForVehicle", see Layout), so that a click lands on what is shown.
+local function Live(b)
+	local u = b.unit
+	if b.fake or not Cfg().vehicle or not UnitHasVehicleUI then return u end
+	local owner, other
+	if b.isPet then
+		owner = u == "pet" and "player" or u:gsub("pet", "")
+		other = owner
+	else
+		owner = u
+		other = u == "player" and "pet" or u:gsub("^(%a+)(%d+)$", "%1pet%2")
+	end
+	if UnitHasVehicleUI(owner) and UnitIsConnected(owner) and UnitExists(other) then return other end
+	return u
+end
+-- the frame that shows a unit now
+local swapped = false       -- is anyone in a vehicle?
+local function FrameOf(unit)
+	if swapped then
+		if unit == "vehicle" then unit = "pet" end
+		for _, b in ipairs(buttons) do if b.live == unit and b:IsShown() then return b end end
+	end
+	local b = byUnit[unit]
+	if b and (b.live or b.unit) == unit then return b end
+end
+
 local function Incoming(unit)
 	local guid = UnitGUID(unit)
 	if not guid then return 0, false end
@@ -358,7 +388,7 @@ local function UpdateIncoming(b)
 	local inc = b.inc
 	if not c.incoming or b.gone then inc:Hide() return end
 	local amount, sure = 0, true
-	if b.fake then amount = (b.fake.inc or 0) * (b.maxHP or 1) else amount, sure = Incoming(b.unit) end
+	if b.fake then amount = (b.fake.inc or 0) * (b.maxHP or 1) else amount, sure = Incoming(b.live or b.unit) end
 	local hp, hpMax = b.curHP or 0, b.maxHP or 1
 	if amount <= 0 and sure then inc:Hide() return end
 	-- a heal of unknown size is drawn as a tenth of their life
@@ -376,12 +406,12 @@ end
 
 local function UpdateHealth(b)
 	if b.fake then return end
-	local u = b.unit
+	local u = b.live or b.unit
 	if not UnitExists(u) then return end
 	local c = Cfg()
 	local hp, hpMax = UnitHealth(u) or 0, UnitHealthMax(u) or 1
 	if hpMax <= 0 then hpMax = 1 end
-	local off = not UnitIsConnected(u)
+	local off = not UnitIsConnected(b.isPet and u or b.unit)      -- (a vehicle: whether its driver is there)
 	local dead = UnitIsDeadOrGhost(u)
 	b.gone = off or dead
 	if b.gone then hp = 0 end
@@ -391,7 +421,7 @@ local function UpdateHealth(b)
 	ShaggyBars.SetSpark(b.hp, hp, b.maxHP)
 	local frac = hp / hpMax
 	if c.color == "class" then
-		b.hp:SetStatusBarColor(ClassColor(u))
+		b.hp:SetStatusBarColor(ClassColor(b.unit))
 	elseif c.color == "health" then
 		b.hp:SetStatusBarColor(min(1, 2 - frac * 2) * 0.85, min(1, frac * 2) * 0.75, 0.08)
 	else
@@ -411,7 +441,7 @@ end
 
 local function UpdatePower(b)
 	if b.fake then return end
-	local u = b.unit
+	local u = b.live or b.unit
 	if not Cfg().power or not UnitExists(u) then return end
 	local pMax = UnitPowerMax(u) or 0
 	b.power:SetMinMaxValues(0, pMax > 0 and pMax or 1)
@@ -422,13 +452,30 @@ local function UpdatePower(b)
 	if col then b.power:SetStatusBarColor(col.r, col.g, col.b) else b.power:SetStatusBarColor(0.2, 0.35, 0.9) end
 end
 
+-- V: it is the vehicle's life, not theirs. It stands at the left end of the name's line, across from the cure square
+-- (in the plain box, where the name starts at the left, the name makes room for it)
+local function ShowV(b, on)
+	on = on and true or false
+	if b.vShown == on then return end
+	b.vShown = on
+	if on then b.vmark:Show() else b.vmark:Hide() end
+	if b.nameWide then
+		local room = on and b.vRoom or 0
+		b.name:SetPoint("TOPLEFT", 6 + room, -5)
+		b.name:SetWidth(b.nameWide - room)
+	end
+end
+
 local function UpdateName(b)
 	if b.fake then return end
 	local u = b.unit
 	if not UnitExists(u) then return end
-	local name = UnitName(u) or "?"
+	local swap = b.live and b.live ~= u
+	local name = UnitName(swap and b.isPet and b.live or u) or "?"
 	b.name:SetText(name)
-	if b.isPet then b.name:SetTextColor(0.75, 0.75, 0.7) else b.name:SetTextColor(ClassColor(u)) end
+	ShowV(b, swap and not b.isPet)
+	if swap and b.isPet then b.name:SetTextColor(ClassColor(b.live))
+	elseif b.isPet then b.name:SetTextColor(0.75, 0.75, 0.7) else b.name:SetTextColor(ClassColor(u)) end
 end
 
 local function SetIcon(ic, icon, count, duration, expires)
@@ -445,7 +492,7 @@ end
 
 local function UpdateAuras(b)
 	if b.fake then return end
-	local u = b.unit
+	local u = b.live or b.unit
 	if not UnitExists(u) then return end
 	local c = Cfg()
 	local shown = 0
@@ -494,7 +541,7 @@ end
 UpdateCure = function(b)
 	if b.fake then return end
 	if not cure[1] or not bar.cfg.cure then return end
-	local u = b.unit
+	local u = b.live or b.unit
 	if not UnitExists(u) then return end
 	local hit, hitName, hitKind
 	if not UnitIsDeadOrGhost(u) and UnitCanAssist("player", u) then
@@ -512,14 +559,16 @@ end
 
 local function UpdateThreat(b)
 	if b.fake then return end
-	local s = UnitExists(b.unit) and UnitThreatSituation and UnitThreatSituation(b.unit)
+	local u = b.live or b.unit
+	local s = UnitExists(u) and UnitThreatSituation and UnitThreatSituation(u)
 	b.aggro = s and s >= 2 or false
 	Edge(b)
 end
 
 local function UpdateTarget(b)
 	if b.fake then return end
-	b.isTarget = UnitExists(b.unit) and UnitIsUnit(b.unit, "target") or false
+	local u = b.live or b.unit
+	b.isTarget = UnitExists(u) and UnitIsUnit(u, "target") or false
 	Edge(b)
 end
 
@@ -545,6 +594,7 @@ local function Fake(i, isPet)
 	f.target = i == 3
 	f.far = i % 9 == 0
 	f.block = i % 6 == 2
+	f.vehicle = i == 4
 	f.cure = (not f.dead and i % 4 == 2) and (i % 8 == 6 and 2 or 1) or nil
 	return f
 end
@@ -556,6 +606,7 @@ local function RenderFake(b)
 	local cc = f.class and colors and colors[f.class]
 	if cc then r, g, bl = cc.r, cc.g, cc.b end
 	b.name:SetText(f.name)
+	ShowV(b, f.vehicle)
 	b.name:SetTextColor(r, g, bl)
 	b.gone = f.dead or f.off
 	local hp = b.gone and 0 or floor(f.max * f.life)
@@ -597,6 +648,7 @@ end
 local function UpdateAll(b)
 	if b.fake then RenderFake(b) return end
 	if not UnitExists(b.unit) then return end
+	b.live = Live(b)
 	UpdateName(b)
 	UpdateHealth(b)
 	UpdatePower(b)
@@ -674,10 +726,16 @@ local function Style(b)
 		b.block:ClearAllPoints()
 		b.block:SetPoint("TOPRIGHT", b, "TOP", -left, top - barsH - 1)
 		-- the cure square: at the right end of the name's line
-		local cs = max(8, nameSize)
+		local cs = max(8, floor(nameSize / NAME + 0.5))
 		b.cure:SetWidth(cs) b.cure:SetHeight(cs)
 		b.cure:ClearAllPoints()
 		b.cure:SetPoint("TOPRIGHT", b, "TOP", -left - max(8, floor(24 * k + 0.5)) + 3, -1)
+		-- the V: at its left end
+		SetFont(b.vmark, nameSize)
+		b.vmark:ClearAllPoints()
+		b.vmark:SetPoint("TOPLEFT", b, "TOP", left + max(8, floor(24 * k + 0.5)) - 3, 0)
+		b.vmark:SetHeight(nameSize + 2)
+		b.nameWide = nil
 		Edge(b)
 		return
 	end
@@ -701,13 +759,21 @@ local function Style(b)
 		b.power:Hide()
 	end
 	local size = max(8, min(13, floor(h * 0.3)))
-	SetFont(b.name, size)
+	SetFont(b.name, size * NAME)
 	SetFont(b.info, max(8, size - 1))
 	b.name:ClearAllPoints()
 	b.name:SetPoint("TOPLEFT", 6, -5)
 	b.name:SetJustifyH("LEFT")
 	b.name:SetWidth(w - 12)
 	b.name:SetHeight(size + 2)
+	SetFont(b.vmark, size * NAME)
+	b.vmark:ClearAllPoints()
+	b.vmark:SetPoint("TOPLEFT", 6, -5)
+	b.vmark:SetHeight(size + 2)
+	b.nameWide, b.vRoom = w - 12, floor(size * NAME + 0.5) + 2
+	local v = b.vShown
+	b.vShown = nil
+	ShowV(b, v)
 	b.info:ClearAllPoints()
 	b.info:SetPoint("BOTTOMRIGHT", b.hp, "BOTTOMRIGHT", -3, 2)
 	local is = c.iconSize or 14
@@ -733,7 +799,7 @@ local function OnEnter(self)
 	local c = Cfg()
 	if c.tips and (c.tipsCombat or not InCombatLockdown()) and UnitExists(self.unit) then
 		GameTooltip_SetDefaultAnchor(GameTooltip, self)
-		GameTooltip:SetUnit(self.unit)
+		GameTooltip:SetUnit(self.live and UnitExists(self.live) and self.live or self.unit)
 		GameTooltip:Show()
 	end
 end
@@ -779,6 +845,12 @@ local function MakeButton(unit, holder, isPet)
 	b.name:SetPoint("TOPLEFT", 6, -5)
 	b.name:SetJustifyH("LEFT")
 	b.name:SetJustifyV("TOP")
+	b.vmark = over:CreateFontString(nil, "OVERLAY")
+	b.vmark:SetJustifyV("TOP")
+	b.vmark:SetTextColor(0.5, 0.78, 1)
+	SetFont(b.vmark, 10)
+	b.vmark:SetText("V")
+	b.vmark:Hide()
 	b.info = over:CreateFontString(nil, "OVERLAY")
 	b.info:SetPoint("BOTTOMRIGHT", b.hp, "BOTTOMRIGHT", -3, 2)
 	b.info:SetJustifyH("RIGHT")
@@ -964,7 +1036,12 @@ local function Layout()
 	local cw, ch = w + gapX, h + gapY
 	local on = c.enabled ~= false
 	local across = c.across
-	for _, b in ipairs(buttons) do Style(b) end
+	for _, b in ipairs(buttons) do
+		Style(b)
+		-- the clicks go where the life shown is (the game sees to it, in combat too)
+		b:SetAttribute("toggleForVehicle", c.vehicle and true or nil)
+		b.cure:SetAttribute("toggleForVehicle", c.vehicle and true or nil)
+	end
 	if not on then test = nil end
 	local testRaid = type(test) == "number" and test or nil
 	-- you and your party, their pets alongside
@@ -1115,6 +1192,9 @@ local function Roster()
 			local g = UnitGUID(b.unit)
 			-- in a raid you are both "player" and a raid unit: the raid one is the frame on show
 			if g and (not guidUnit[g] or b.unit:find("^raid")) then guidUnit[g] = b.unit end
+			local v = Live(b)
+			local vg = v ~= b.unit and UnitGUID(v)
+			if vg and not guidUnit[vg] then guidUnit[vg] = v end
 		end
 	end
 	for _, b in ipairs(buttons) do if b:IsShown() then UpdateAll(b) end end
@@ -1161,13 +1241,13 @@ local STOPS = { UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_FAILED = true, UNIT_S
 ev:SetScript("OnEvent", function(self, event, a1, a2, a3, a4, ...)
 	if not bar or bar.cfg.enabled == false then return end
 	if HEALTH[event] then
-		local b = byUnit[a1] if b and b:IsShown() then UpdateHealth(b) end
+		local b = FrameOf(a1) if b and b:IsShown() then UpdateHealth(b) end
 	elseif POWER[event] then
-		local b = byUnit[a1] if b and b:IsShown() then UpdatePower(b) end
+		local b = FrameOf(a1) if b and b:IsShown() then UpdatePower(b) end
 	elseif event == "UNIT_AURA" then
-		local b = byUnit[a1] if b and b:IsShown() then UpdateAuras(b) UpdateCure(b) end
+		local b = FrameOf(a1) if b and b:IsShown() then UpdateAuras(b) UpdateCure(b) end
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" then
-		local b = byUnit[a1] if b and b:IsShown() then UpdateThreat(b) end
+		local b = FrameOf(a1) if b and b:IsShown() then UpdateThreat(b) end
 	elseif event == "UNIT_NAME_UPDATE" then
 		local b = byUnit[a1] if b and b:IsShown() then UpdateName(b) end
 	elseif event == "PLAYER_TARGET_CHANGED" then
@@ -1237,8 +1317,8 @@ local function Quick()
 	local power = bar.cfg.power
 	for _, b in ipairs(buttons) do
 		if b:IsShown() and not b.fake and UnitExists(b.unit) then
-			local u = b.unit
-			local hp, most, gone = UnitHealth(u), UnitHealthMax(u), (UnitIsDeadOrGhost(u) or not UnitIsConnected(u)) and true or false
+			local u = b.live and UnitExists(b.live) and b.live or b.unit
+			local hp, most, gone = UnitHealth(u), UnitHealthMax(u), (UnitIsDeadOrGhost(u) or not UnitIsConnected(b.isPet and u or b.unit)) and true or false
 			if hp ~= b.sawHP or most ~= b.sawMax or gone ~= b.sawGone then
 				b.sawHP, b.sawMax, b.sawGone = hp, most, gone
 				UpdateHealth(b)
@@ -1268,12 +1348,26 @@ ev:SetScript("OnUpdate", function(self, e)
 	tick = 0
 	if not bar or bar.cfg.enabled == false then return end
 	local c = bar.cfg
+	swapped = false
 	for _, b in ipairs(buttons) do
 		if b:IsShown() and not b.fake then
 			local u = b.unit
+			-- into a vehicle, or out of it
+			local live = Live(b)
+			if live ~= u then swapped = true end
+			if live ~= (b.live or u) then
+				local g = UnitGUID(live)
+				if g and not guidUnit[g] then guidUnit[g] = live end
+				b.sawHP, b.sawPower = nil, nil
+				UpdateAll(b)
+			end
 			if c.range then
 				local near = true
-				if not UnitIsUnit(u, "player") then
+				if live ~= u and not UnitIsUnit(u, "player") and not UnitIsUnit(live, "player") then
+					-- (a vehicle that no heal can be cast on has no range to it: then theirs counts)
+					local r = rangeSpell and IsSpellInRange(rangeSpell, live)
+					if r then near = r == 1 else near = UnitInRange(b.isPet and live or u) and true or false end
+				elseif live == u and not UnitIsUnit(u, "player") then
 					if not UnitIsConnected(u) then near = false
 					elseif rangeSpell and not UnitIsDeadOrGhost(u) and UnitIsVisible(u) then
 						near = IsSpellInRange(rangeSpell, u) == 1
@@ -1429,6 +1523,12 @@ function SB.BuildHeal()
 			if InCombatLockdown() then SB.Print("the change is made when combat ends.") end
 			Paint()
 		end, cure[1] and ("Click: " .. cure[1].spell .. (cure[2] and (". Right-click: " .. cure[2].spell .. " (the square shows an R).") or ".")) or "This character knows no spell that takes a debuff off a friend, so there is no square.")
+		w.Check("Show the vehicle of someone who is in one", function() return c.vehicle end, function(v)
+			c.vehicle = v
+			Again()
+			Paint()
+			if InCombatLockdown() then SB.Print("the clicks change when combat ends.") end
+		end, "Their frame then has the vehicle's life and power, and a V at the left of the name; your clicks go to the vehicle too. Only for one who steers a vehicle with buttons of its own: a passenger keeps their own life. Their pet's frame, if shown, has the person meanwhile.")
 		w.Check("Fade who is out of range", function() return c.range end, function(v) c.range = v end)
 		w.Check("Tooltips", function() return c.tips end, function(v) c.tips = v end)
 		w.Check("Tooltips in combat too", function() return c.tipsCombat end, function(v) c.tipsCombat = v end)

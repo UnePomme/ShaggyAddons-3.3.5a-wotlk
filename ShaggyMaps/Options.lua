@@ -53,23 +53,24 @@ end
 -- the marks themselves, shown beside the bar that sizes them: { picture, its part (left, right, top, bottom), color }.
 -- wide: what they measure at 100%. on: what they are drawn on (they are shown as large as they are there)
 local SAMPLE = {
-	node = { wide = 12, on = "WorldMapDetailFrame", pics = function()
+	node = { wide = 12, on = "ShaggyMapsOver", pics = function()
 		local out = {}
 		for _, f in ipairs({ [[INV_Misc_Flower_02]], [[INV_Ore_Copper_01]], [[Trade_Fishing]] }) do out[#out + 1] = { [[Interface\Icons\]] .. f, 0.08, 0.92, 0.08, 0.92 } end
 		return out
 	end },
-	quest = { wide = 18, on = "WorldMapDetailFrame", pics = function() return SM.Q and { SM.Q.ICON.take, SM.Q.ICON.hand, SM.Q.ICON.daily, SM.Q.ICON.again } or {} end },
-	todo = { wide = 16.2, on = "WorldMapDetailFrame", pics = function() return SM.Q and { SM.Q.JOB.c, SM.Q.JOB.i, SM.Q.GEAR } or {} end },
-	door = { wide = 18, on = "WorldMapDetailFrame", pics = function() return { { SM.DoorIcon[false], 0.08, 0.92, 0.08, 0.92 }, { SM.DoorIcon[true], 0.08, 0.92, 0.08, 0.92 } } end },
-	group = { wide = 12, on = "Minimap", pics = function()
+	quest = { wide = 18, on = "ShaggyMapsOver", pics = function() return SM.Q and { SM.Q.ICON.take, SM.Q.ICON.hand, SM.Q.ICON.daily, SM.Q.ICON.again } or {} end },
+	todo = { wide = 16.2, on = "ShaggyMapsOver", pics = function() return SM.Q and { SM.Q.JOB.c, SM.Q.JOB.i, SM.Q.GEAR } or {} end },
+	door = { wide = 18, on = "ShaggyMapsOver", pics = function() return { { SM.DoorIcon[false], 0.08, 0.92, 0.08, 0.92 }, { SM.DoorIcon[true], 0.08, 0.92, 0.08, 0.92 } } end },
+	group = { wide = 8.4, on = "Minimap", pics = function()
 		local out = {}
 		for _, class in ipairs({ "PALADIN", "MAGE", "HUNTER" }) do out[#out + 1] = { [[Interface\AddOns\ShaggyMaps\Dot]], 0, 1, 0, 1, RAID_CLASS_COLORS[class] } end
 		return out
 	end },
-	people = { wide = 15, on = "WorldMapDetailFrame", pics = function()
+	people = { wide = 15, on = "ShaggyMapsOver", pics = function()
 		if not SM.S then return {} end
 		return { SM.S.Icon("C", "8"), SM.S.Icon("P", "Alchemy"), SM.S.Icon("F") }
 	end },
+	rare = { wide = 16, on = "ShaggyMapsOver", pics = function() return { { [[Interface\TargetingFrame\UI-TargetingFrame-Skull]], 0, 1, 0, 1 } } end },
 	arrow = { wide = 64, on = "UIParent", pics = function() return { { [[Interface\AddOns\ShaggyMaps\Arrow]], 0, 1 / 16, 0, 1 / 8, { r = 0.1, g = 1, b = 0.1 } } } end },
 }
 local function Sample(l, kind)
@@ -166,25 +167,28 @@ local function Create()
 	title:SetText("ShaggyMaps")
 	local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 0, 0)
-	-- the frame around the settings, the same for both pages
+	-- the frame around the settings, the same for all pages
 	local box = CreateFrame("Frame", nil, win)
 	box:SetPoint("TOPLEFT", 6, -39) box:SetPoint("BOTTOMRIGHT", -6, 32)
 	box:SetFrameLevel(win:GetFrameLevel() + 1)
 	box:SetBackdrop({ bgFile = [[Interface\DialogFrame\UI-DialogBox-Background]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
 		tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
 	box:SetBackdropColor(0.05, 0.05, 0.05, 0.6)
-	-- two pages, and a button for each
-	for i, text in ipairs({ "The map", "Quests" }) do
+	-- the pages, and a button for each
+	local PAGES = { "The map", "Nodes", "NPCs", "Quests", "Rares" }
+	for i, text in ipairs(PAGES) do
 		pages[i] = CreateFrame("Frame", nil, win)
 		pages[i]:SetAllPoints()
 		pages[i]:SetFrameLevel(win:GetFrameLevel() + 2)
 		local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-		b:SetWidth(100) b:SetHeight(22)
-		-- (at the right, beside the cross)
-		b:SetPoint("TOPRIGHT", -58 - (2 - i) * 124, -12)
+		b:SetWidth(88) b:SetHeight(22)
 		b:SetText(text)
 		b:SetScript("OnClick", function() Turn(i) end)
 		tabs[i] = b
+	end
+	-- (at the right, beside the cross; each hangs on the next, so that the space between them is the same)
+	for i, b in ipairs(tabs) do
+		if tabs[i + 1] then b:SetPoint("RIGHT", tabs[i + 1], "LEFT", -8, 0) else b:SetPoint("TOPRIGHT", -44, -12) end
 	end
 	local y
 	local function Head(text)
@@ -219,8 +223,38 @@ local function Create()
 		y = y - 26
 	end
 
-	-- ---- the map: at the left what is on it, at the right people and sizes ----
+	-- ---- the map ----
 	host, column, y = pages[1], 0, -50
+	Head("The map")
+	Check(y, "zoneInfo", "A zone's levels, fishing skill and dungeons under its name", "On a continent's map, for the zone the mouse is on.") y = y - 26
+	Check(y, "doors", "Mark the way into each dungeon", "A click on the mark opens the dungeon's own map, where the game has one.") y = y - 26
+	Check(y, "inDungeon", "In a dungeon: its own map and what its bosses drop", "Opening the map inside a dungeon or raid shows its bosses beside the map. Classic and Outland ones, of which the game has no map, show a picture.") y = y - 26
+	Check(y, "coords", "Where I am and where the mouse is, in numbers") y = y - 26
+	Check(y, "mapSmooth", "The map's corner follows the mouse smoothly", "On: pulling the map's corner makes it any size, and the corner stays under the mouse. Off: as it was before, in steps.") y = y - 26
+	Check(y, "keep", "The open map stays on the zone I look at", "Other addons can throw the open map back to where you stand. On: that is undone at once.") y = y - 26
+	Check(y, "blips", "My group moves smoothly on the minimap", "On: a dot in the color of the class for each, moved all the time. Off: the game's own marks, which move about once a second.") y = y - 26
+	Check(y, "meDot", "The same for me, instead of the game's arrow", "Your own dot in the color of your class, with a small pointer to where you look.") y = y - 26
+	Check(y, "wheel", "The mouse wheel zooms the minimap", "With the mouse over it: up is nearer, down is further.") y = y - 26
+	Check(y, "mapWheel", "The mouse wheel zooms the map", "Towards where the mouse is. Hold the left button to pull the map about while it is near. The window stays as large as it is.")
+
+	column, y = 400, -50
+	Head("Size of the marks")
+	y = y - 18
+	Size(y, "door", "Dungeon entrances", "On the map.") y = y - 37
+	Size(y, "group", "My group on the minimap", "The dots of your party or raid, and yours.")
+
+	-- a line of small words at the foot of a page
+	local function Note(text)
+		local note = host:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		note.skinSize = 12
+		note:SetPoint("BOTTOMLEFT", 16, 14)
+		note:SetPoint("RIGHT", -16, 0)
+		note:SetJustifyH("LEFT")
+		note:SetText(text)
+	end
+
+	-- ---- nodes: herbs, ore, fishing pools, gas clouds ----
+	host, column, y = pages[2], 0, -50
 	Head("Nodes")
 	Check(y, "world", "On the world map")
 	column = 190
@@ -230,25 +264,21 @@ local function Create()
 		Cycle(SM.LETTER_NAME[letter], MODE_NAME, MODE, function() return SM.DB().show[letter] end, function(v) SM.DB().show[letter] = v end)
 	end
 	y = y - 4
-	Check(y, "onlyCan", "Only what my skill is high enough for", "Herbs, ore and gas clouds: the skill the node asks. Fishing pools: the skill at which nothing gets away in that zone.") y = y - 40
-
-	Head("The map")
-	Check(y, "zoneInfo", "A zone's levels, fishing skill and dungeons under its name", "On a continent's map, for the zone the mouse is on.") y = y - 26
-	Check(y, "doors", "Mark the way into each dungeon", "A click on the mark opens the dungeon's own map, where the game has one.") y = y - 26
-	Check(y, "inDungeon", "In a dungeon: its own map and what its bosses drop", "Opening the map inside a dungeon or raid shows its bosses beside the map. Classic and Outland ones, of which the game has no map, show a picture.") y = y - 26
-	Check(y, "coords", "Where I am and where the mouse is, in numbers") y = y - 26
-	Check(y, "mapSmooth", "The map's corner follows the mouse smoothly", "On: pulling the map's corner makes it any size, and the corner stays under the mouse. Off: as it was before, in steps.") y = y - 26
-	Check(y, "keep", "The open map stays on the zone I look at", "Other addons can throw the open map back to where you stand. On: that is undone at once.") y = y - 26
-	Check(y, "blips", "My group moves smoothly on the minimap", "On: a dot in the color of the class for each, moved all the time. Off: the game's own marks, which move about once a second.") y = y - 26
-	Check(y, "meDot", "The same for me, instead of the game's arrow", "Your own dot in the color of your class, with a small pointer to where you look.")
-
+	Check(y, "onlyCan", "Only what my skill is high enough for", "Herbs, ore and gas clouds: the skill the node asks. Fishing pools: the skill at which nothing gets away in that zone.")
 	column, y = 400, -50
+	Head("Size of the marks")
+	y = y - 18
+	Size(y, "node", "Herbs, ore, pools and gas clouds", "On the map and the minimap.")
+	Note("One kind of node: /smaps hide <its name>, /smaps show <its name>.")
+
+	-- ---- people: trainers, flight masters and what a town has ----
+	host, column, y = pages[3], 0, -50
 	if SM.S then
 		Head("Trainers, flight masters, towns")
 		Check(y, "people.world", "On the world map")
-		column = 575
+		column = 190
 		Check(y, "people.mini", "On the minimap")
-		column, y = 400, y - 30
+		column, y = 0, y - 30
 		local function Of(k) return function() return SM.DB().people[k] end, function(v) SM.DB().people[k] = v end end
 		local get, set = Of("C")
 		Cycle("Class trainers", { mine = "My class", all = "All", off = "Never" }, { "mine", "all", "off" }, get, set, "For a hunter, those who teach pets too.")
@@ -259,32 +289,23 @@ local function Create()
 		-- (each of the others has a switch)
 		y = y - 2
 		for i, p in ipairs(SM.S.PLACES) do
-			column = i % 2 == 1 and 400 or 575
+			column = i % 2 == 1 and 0 or 190
 			Check(y, "people." .. p[1], p[2], p[4])
 			if i % 2 == 0 then y = y - 24 end
 		end
 		-- (beside the last one, the spirit healers)
-		column = 575
+		column = 190
 		Check(y, "people.always", "... even when alive", "Spirit healers are shown all the time, and not only while you are dead.")
 		y = y - 24
-		column, y = 400, y - 12
+		column, y = 400, -50
+		Head("Size of the marks")
+		y = y - 18
+		Size(y, "people", "Trainers, flight masters and the rest", "On the map and the minimap.")
+		Note("The nearest: /smaps flight, mailbox, trainer, mining ...")
 	end
-	Head("Size of the marks")
-	y = y - 18
-	Size(y, "node", "Herbs, ore, pools and gas clouds", "On the map and the minimap.") y = y - 37
-	if SM.S then Size(y, "people", "Trainers, flight masters and the rest", "On the map and the minimap.") y = y - 37 end
-	Size(y, "door", "Dungeon entrances", "On the map.") y = y - 37
-	Size(y, "group", "My group on the minimap", "The dots of your party or raid, and yours.")
-
-	local note = host:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	note.skinSize = 12
-	note:SetPoint("BOTTOMLEFT", 16, 14)
-	note:SetPoint("RIGHT", -16, 0)
-	note:SetJustifyH("LEFT")
-	note:SetText("One kind of node: /smaps hide <its name>, /smaps show <its name>.   The nearest: /smaps flight, mailbox, trainer, mining ...")
 
 	-- ---- quests ----
-	host, column, y = pages[2], 0, -50
+	host, column, y = pages[4], 0, -50
 	Head("Quests")
 	Check(y, "quests", "Show quests", "Quests to take (!), to hand in (?), and where to do what your quests ask.") y = y - 26
 	Check(y, "qWorld", "On the world map") y = y - 26
@@ -330,8 +351,41 @@ local function Create()
 	Check(y, "bTake", "Quest taken") y = y - 26
 	Check(y, "bIn", "Quest handed in") y = y - 26
 	Check(y, "bSound", "A sound for me when a quest is complete", "A peon tells you that the work is done. Nobody else hears it.")
+
+	-- ---- rare creatures ----
+	host, column, y = pages[5], 0, -50
+	SM.RareDB()
+	Head("Rare creatures")
+	Check(y, "rares.alert", "Alert when a rare of this zone is near", "A horn, its name on the screen, and a button that targets it.") y = y - 26
+	Check(y, "rares.needed", "Only the rares I still need for an achievement", "Bloody Rare (Outland) and Frostbitten (Northrend). Everywhere else nothing sounds, and no skulls are on the map.") y = y - 26
+	Check(y, "rares.words", "Its name in the middle of the screen") y = y - 26
+	Check(y, "rares.mark", "Put a skull over the rare when I target it") y = y - 26
+	Check(y, "rares.map", "Mark on the map where rares are found", "A small skull at each place a rare of the zone can be. The mouse over it names the rare.") y = y - 32
+	Cycle("The horn", { [0] = "Silent", "Quiet", "Normal", "Loud" }, { 1, 2, 3, 0 }, function() return SM.RareDB().volume end, function(v) SM.RareDB().volume = v end)
+	y = y - 8
+	local function Push(text, x, click, tip)
+		local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+		b:SetWidth(160) b:SetHeight(22)
+		b:SetPoint("TOPLEFT", x, y)
+		b:SetText(text)
+		b:SetScript("OnClick", click)
+		b:SetScript("OnEnter", function(self) Tip(self, text, tip) end)
+		b:SetScript("OnLeave", function() SM.Tip():Hide() end)
+	end
+	Push("Choose...", 18, function() SM.ToggleRareList() end, "Every rare with a tick: unticked, a rare sounds no alert and has no skull on the map.")
+	Push("Test", 190, function() SM.RareCommand("test") end, "What an alert looks and sounds like.")
+	column, y = 400, -50
+	Head("Size of the marks")
+	y = y - 18
+	Size(y, "rare", "Rares on the map", "The skulls where rares are found.")
+	local tell = host:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	tell.skinSize = 12
+	tell:SetPoint("BOTTOMLEFT", 16, 14)
+	tell:SetPoint("RIGHT", -16, 0)
+	tell:SetJustifyH("LEFT")
+	tell:SetText("This zone's rares: /smaps rares.   A creature of your own to watch for: /smaps rare add <its name>.")
 	column = 0
-	Turn(SM.optionsPage or 1)
+	Turn(pages[SM.optionsPage or 1] and SM.optionsPage or 1)
 
 	win:SetScript("OnShow", Refresh)
 	-- opened over the map, it closes with the map

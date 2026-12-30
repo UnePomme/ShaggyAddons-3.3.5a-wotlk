@@ -60,6 +60,7 @@ local defaults = { profile = Bartender4:Merge({
 	snap = true,
 	gameMenu = false,
 	gameMenuScale = 1,
+	gameMenuGrain = .35,
 }, Bartender4.Bar.defaults) }
 
 -- register module
@@ -399,9 +400,14 @@ local GM_BTN_W, GM_BTN_H, GM_SPACE = 300, 51, 4
 local gmSkinned
 
 local gmFont = CreateFont("ShaggyDiabloGameMenuFont")
-gmFont:SetFont(DUI .. [[fonts\ExocetBlizzardMedium.ttf]], 15, "")
+gmFont:SetFont(DUI .. [[fonts\ShaggyReliquary.ttf]], 16.5, "")
 gmFont:SetShadowOffset(1.25, -1.25)
 gmFont:SetShadowColor(0, 0, 0, 1)
+-- (the heading over the buttons is a little larger)
+local gmHead = CreateFont("ShaggyDiabloGameMenuHead")
+gmHead:SetFont(DUI .. [[fonts\ShaggyReliquary.ttf]], 17.25, "")
+gmHead:SetShadowOffset(1.25, -1.25)
+gmHead:SetShadowColor(0, 0, 0, 1)
 
 local GM_COLOR = { 1, 234/255, 137/255 }
 
@@ -419,11 +425,32 @@ local function GMButtonLayers(b)
 end
 
 local function GMTex(b, file)
-	local t = b:CreateTexture(nil, "ARTWORK")
+	local t = b:CreateTexture(nil, "BORDER")
 	t:SetTexture(DUI .. [[textures\]] .. file)
 	t:SetWidth(512) t:SetHeight(128)
 	t:SetPoint("CENTER")
 	return t
+end
+
+-- Pumice and scratches over the whole menu, and the piece that belongs there over each button (over its art, under its
+-- words). Two pictures: the hollows in black, which only darken what is under them, and the light on the stone and the
+-- scratches, which is added to it. So the metal keeps its colour, where one pale picture laid over it would grey it. GM_EDGE: how far the border's own picture is empty at its edge
+local GM_EDGE = 15
+local function GMGrain(owner, x, y, w, h, tall)
+	if not owner.shaggyGrain then
+		local dark, light = owner:CreateTexture(nil, "ARTWORK"), owner:CreateTexture(nil, "ARTWORK")
+		dark:SetTexture(DUI .. [[textures\MenuGrain]])
+		light:SetTexture(DUI .. [[textures\MenuGlint]])
+		light:SetBlendMode("ADD")
+		owner.shaggyGrain, owner.shaggyGlint = dark, light
+	end
+	for _, t in ipairs({ owner.shaggyGrain, owner.shaggyGlint }) do
+		t:ClearAllPoints()
+		t:SetPoint("CENTER")
+		t:SetWidth(w) t:SetHeight(h)
+		t:SetTexCoord(x / tall, (x + w) / tall, y / tall, (y + h) / tall)
+		t:SetAlpha(DiabloArtMod.db and DiabloArtMod.db.profile.gameMenuGrain or .35)
+	end
 end
 
 local function GMSkinButton(b)
@@ -478,7 +505,7 @@ local function GMLayout()
 	-- "Return to Game" always last
 	if GameMenuButtonContinue then f.shaggyOrder[GameMenuButtonContinue] = 1000 end
 	table.sort(list, function(a, b) return f.shaggyOrder[a] < f.shaggyOrder[b] end)
-	local y = -44
+	local y = -50
 	for _, b in ipairs(list) do
 		GMSkinButton(b)
 		b:SetWidth(GM_BTN_W) b:SetHeight(GM_BTN_H)
@@ -490,6 +517,11 @@ local function GMLayout()
 	end
 	f:SetWidth(GM_BTN_W + 56)
 	f:SetHeight(-y + 24)
+	local wide, tall = GM_BTN_W + 56, -y + 24
+	GMGrain(f, GM_EDGE, GM_EDGE, wide - 2 * GM_EDGE, tall - 2 * GM_EDGE, tall)
+	for i, b in ipairs(list) do
+		GMGrain(b, 28, 50 + (i - 1) * (GM_BTN_H + GM_SPACE), GM_BTN_W, GM_BTN_H, tall)
+	end
 	f:SetScale(DiabloArtMod.db and DiabloArtMod.db.profile.gameMenuScale or 1)
 	GMCenter()
 end
@@ -512,15 +544,27 @@ function DiabloArtMod:SkinGameMenu()
 	f:SetBackdropColor(0, 0, 0, .95)
 	f:SetBackdropBorderColor(1, 1, 1, 1)
 	local title = f:CreateFontString(nil, "OVERLAY")
-	title:SetFontObject(gmFont)
+	title:SetFontObject(gmHead)
 	title:SetTextColor(unpack(GM_COLOR))
-	title:SetPoint("TOP", 0, -22)
+	-- (the middle of its bar: between the frame and the first button. The letters stand a little high in their line)
+	title:SetPoint("CENTER", f, "TOP", 0, -38)
 	title:SetText(MAINMENU_BUTTON or "Game Menu")
 	f:HookScript("OnShow", GMLayout)
 	hooksecurefunc(f, "SetPoint", function()
 		if DiabloArtMod.db and DiabloArtMod.db.profile.gameMenu then GMCenter() end
 	end)
 	if f:IsShown() then GMLayout() end
+end
+
+-- how strongly the stone shows, 0-1 (ShaggyBars options > Overlay). Nil while the Diablo Escape menu is off
+function ShaggyBars.MenuStone(v)
+	local p = DiabloArtMod.db and DiabloArtMod.db.profile
+	if not (p and p.gameMenu) then return end
+	if v then
+		p.gameMenuGrain = v
+		if gmSkinned then GMLayout() end
+	end
+	return p.gameMenuGrain or .35
 end
 
 ------------------------------------------------------------------------

@@ -7,7 +7,6 @@
 	  - "Open" opens its own window (the same as its slash command).
 	  - "All on" / "All off" tick or untick every one at once (ShaggyHub itself always stays on).
 	  - "Errors" opens the error log (Errors.lua).
-	  - "Speed" measures what the addons cost: memory, processor time, frame rate, stutters (Perf.lua).
 	  - "Camera distance": how far the mouse wheel can zoom out (5 to 50; the game comes set to 15).
 	  - "Faster loading": the tidying of memory waits until the loading screen is over (on unless unticked).
 	  - /shub screen (Screen.lua): move, size and hide the parts of the screen that are not windows.
@@ -348,11 +347,6 @@ local function Create()
 		frame.errors = Button(frame, "Errors", 110, function() frame:Hide() ShaggyHubErrors_Toggle() end)
 		frame.errors:SetPoint("RIGHT", frame.reload, "LEFT", -6, 0)
 	end
-	-- what the addons cost (Perf.lua)
-	if H.PerfToggle then
-		local b = Button(frame, "Speed", 90, function() frame:Hide() H.PerfToggle() end)
-		b:SetPoint("TOPRIGHT", -40, -10)
-	end
 
 	-- the camera distance, between the list and the buttons
 	local zoom = CreateFrame("Slider", "ShaggyHubZoomSlider", frame, "OptionsSliderTemplate")
@@ -531,8 +525,7 @@ SlashCmdList["SHAGGYHUBSTANDALONE"] = function(msg)
 		if CursorOn() then CursorOff() Print("hardware cursor switched off.") else Print("the hardware cursor is off already.") end
 		return
 	end
-	if msg == "perf" and H.PerfLogin and rest == "" then H.PerfLogin() return end
-	if (msg == "perf" or msg == "speed" or msg == "performance") and H.PerfToggle then H.PerfCommand(rest) return end
+	if msg == "perf" or msg == "speed" or msg == "performance" then H.Speed(msg == "perf" and "perf" or "speed", rest) return end
 	if msg == "windows" or msg == "window" then
 		if H.WindowsReset and (rest or ""):find("reset") then H.WindowsReset()
 		else Print("drag a window by its top edge, or hold Alt and drag it from anywhere; Alt + wheel sizes it; Alt + right-click puts it back. /shub windows reset puts all of them back.") end

@@ -10,6 +10,7 @@
 	  Share      how far the others in your party are, in tooltips (Share.lua)
 	  Barker     tells your party when you have finished a quest (Barker.lua)
 	  People     trainers and flight masters (Services.lua)
+	  Rares      an alert when a rare creature is near, and where rares are found (Rares.lua)
 	  Dungeons   the game's own maps of the Northrend dungeons and raids, from anywhere (Dungeons.lua)
 	The places come from the server's own data (Data.lua, made by build-maps.py), not from what you have walked past.
 	/smaps opens the settings. Settings: ShaggyMapsDB (the account).
@@ -42,12 +43,14 @@ function SM.DB()
 	if db.coords == nil then db.coords = true end
 	if db.doors == nil then db.doors = true end
 	-- how large each kind of mark is (1: its own size). db.size: what it was for the nodes before there were several
-	if type(db.sizes) ~= "table" then db.sizes = { node = db.size and db.size / 12 or 1, group = 0.7 } db.size = nil end
+	if type(db.sizes) ~= "table" then db.sizes = { node = db.size and db.size / 12 or 1 } db.size = nil end
 	if not db.mapScale then db.mapScale = 0.788 end
 	if db.mapSmooth == nil then db.mapSmooth = true end
 	if db.keep == nil then db.keep = true end
 	if db.inDungeon == nil then db.inDungeon = true end
 	if db.blips == nil then db.blips = true end
+	if db.wheel == nil then db.wheel = true end
+	if db.mapWheel == nil then db.mapWheel = true end
 	for _, k in ipairs({ "quests", "qWorld", "qMini", "qTodo", "qTips", "qTrack", "qArrow", "qCorpse", "bark", "bDone", "qParty", "qShare", "onlyCan" }) do if db[k] == nil then db[k] = true end end
 	-- trainers and flight masters: C class and P profession trainers ("mine", "all", "off"), F flight masters ("all", "new", "off")
 	if type(db.people) ~= "table" then db.people = { world = true, mini = true, always = true, C = "mine", P = "mine", F = "all" } end
@@ -145,10 +148,33 @@ end
 -- ------------------------------------------------------------------------------------------------
 local sheet, pins, used = nil, {}, 0
 
+-- what stands over the map without lying on it (buttons, the zone's name, a key) is put on this frame: it covers the map's window,
+-- and stays as it is when the map in it is seen closer (Zoom.lua)
+local overlay
+function SM.OverSync(window, scale)
+	local ground = WorldMapDetailFrame
+	if not overlay then return end
+	overlay:SetScale(scale or ground:GetScale() or 1)
+	overlay:ClearAllPoints()
+	overlay:SetAllPoints(window or ground)
+	overlay:SetFrameLevel((rawget(_G, "WorldMapButton") or ground):GetFrameLevel())
+end
+function SM.Over()
+	if not overlay then
+		overlay = CreateFrame("Frame", "ShaggyMapsOver", WorldMapFrame)
+		SM.OverSync()
+	end
+	return overlay
+end
+-- (Zoom.lua says it, once it is there)
+function SM.Zoom() return 1 end
+function SM.PinScale() return 1 end
+
 local function Sheet()
 	if sheet then return sheet end
 	local map = WorldMapDetailFrame
 	sheet = CreateFrame("Frame", "ShaggyMapsSheet", rawget(_G, "WorldMapButton") or map)
+	sheet.shaggyPin = true
 	sheet:SetAllPoints(map)
 	sheet:SetFrameLevel((rawget(_G, "WorldMapButton") or map):GetFrameLevel() + 3)
 	local wait, shownFor = 0, nil
@@ -157,11 +183,11 @@ local function Sheet()
 		if wait < 0.1 then return end
 		wait = 0
 		local hit
-		if used > 0 and self:IsMouseOver() then
+		if used > 0 and self:IsMouseOver() and SM.Over():IsMouseOver() then
 			local x, y = GetCursorPosition()
 			local s = self:GetEffectiveScale()
 			x, y = x / s - self:GetLeft(), self:GetTop() - y / s
-			local reach = (12 * SM.Size("node") / 2 + 1) ^ 2
+			local reach = ((12 * SM.Size("node") / 2 + 1) * SM.PinScale()) ^ 2
 			local best = reach
 			for i = 1, used do
 				local p = pins[i]
@@ -193,7 +219,7 @@ function SM.WorldPins()
 	if list then
 		local f = Sheet()
 		local w, h = WorldMapDetailFrame:GetWidth(), WorldMapDetailFrame:GetHeight()
-		local size = 12 * SM.Size("node")
+		local size = 12 * SM.Size("node") * SM.PinScale()
 		for kind, places in pairs(list) do
 			if SM.Shown(kind, zone) then
 				local icon = SM.Icon(kind)
@@ -425,7 +451,7 @@ function SM.MapWindow()
 	-- the title to drag by and the corner to pull: on the large map at the edges of its window; on the small map
 	-- the window is narrower than its frame, so they go by the picture of the map (the title is above it, the
 	-- window's corner just beyond its bottom right)
-	local picture = rawget(_G, "WorldMapDetailFrame")
+	local picture = rawget(_G, "WorldMapDetailFrame") and SM.Over()
 	if mover and grip then
 		mover:ClearAllPoints()
 		grip:ClearAllPoints()
@@ -570,7 +596,7 @@ local function AreasOff()
 end
 local function AreasOn()
 	local areas = rawget(_G, "WorldMapBlobFrame")
-	if not off or InCombatLockdown() then return end
+	if not off or InCombatLockdown() or SM.Zoom() > 1 then return end
 	local was = off
 	off = nil
 	areas.Show, areas.Hide, areas.SetScale, areas.SetFrameLevel = nil, nil, nil, nil
@@ -586,6 +612,7 @@ local function AreasOn()
 		if set and set.selectedQuest and not set.selectedQuest.completed and set.selectedQuestId then areas:DrawQuestBlob(set.selectedQuestId, true) end
 	else areas:Hide() end
 end
+function SM.Areas(on) if on then AreasOn() else AreasOff() end end
 local fight = CreateFrame("Frame")
 fight:RegisterEvent("PLAYER_REGEN_DISABLED")
 fight:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -610,6 +637,7 @@ function SM.Refresh()
 	if SM.Q then SM.Q.WorldPins() SM.Q.MiniPins() end
 	if SM.Arrow then SM.Arrow.Stars() end
 	if SM.S then SM.S.Again() end
+	if SM.RarePins then SM.RarePins() end
 	SM.Blackout()
 end
 
@@ -631,7 +659,7 @@ ev:SetScript("OnEvent", function(self, event)
 	if event == "PLAYER_LOGIN" then
 		Indoors()
 		if rawget(_G, "WorldMapFrame") then
-			WorldMapFrame:HookScript("OnShow", function() SM.MapScale() SM.Refresh() SM.Blackout() end)
+			WorldMapFrame:HookScript("OnShow", function() SM.OverSync() SM.MapScale() SM.Refresh() SM.Blackout() end)
 			if rawget(_G, "WorldMap_ToggleSizeUp") then hooksecurefunc("WorldMap_ToggleSizeUp", function() SM.MapScale() SM.Blackout() end) end
 			if rawget(_G, "WorldMap_ToggleSizeDown") then hooksecurefunc("WorldMap_ToggleSizeDown", function() SM.MapScale() end) end
 			if rawget(_G, "WorldMapFrame_SetMiniMode") then hooksecurefunc("WorldMapFrame_SetMiniMode", function() SM.MapScale() end) end
@@ -674,6 +702,8 @@ SlashCmdList["SHAGGYMAPS"] = function(msg)
 	if cmd == "" or cmd == "options" or cmd == "config" then ShaggyMaps_Toggle()
 	elseif cmd == "dungeons" then if SM.ToggleDungeons then SM.ToggleDungeons() end
 	elseif cmd == "quests" then if SM.ToggleFinder then SM.ToggleFinder() end
+	elseif cmd == "rares" and SM.RareCommand then SM.RareCommand("list")
+	elseif cmd == "rare" and SM.RareCommand then SM.RareCommand(rest)
 	elseif cmd == "bark" then
 		db.bark = not db.bark
 		SM.Print("the quest barker is " .. (db.bark and "on." or "off."))
@@ -688,6 +718,6 @@ SlashCmdList["SHAGGYMAPS"] = function(msg)
 		for name in pairs(db.hide) do n = n + 1 DEFAULT_CHAT_FRAME:AddMessage("   " .. name) end
 		if n == 0 then SM.Print("no node is hidden by name.") end
 	elseif not (SM.S and SM.S.Find(cmd .. (rest ~= "" and " " .. rest or ""))) then
-		SM.Print("/smaps (settings)  |  quests  |  bark  |  flight  |  trainer  |  <a profession>  |  mailbox  |  repair  |  inn  |  bank  |  auction  |  stable  |  healer  |  dungeons  |  hide <node>  |  show <node>  |  hidden")
+		SM.Print("/smaps (settings)  |  quests  |  bark  |  flight  |  trainer  |  <a profession>  |  mailbox  |  repair  |  inn  |  bank  |  auction  |  stable  |  healer  |  dungeons  |  rares  |  rare (more about rares)  |  hide <node>  |  show <node>  |  hidden")
 	end
 end

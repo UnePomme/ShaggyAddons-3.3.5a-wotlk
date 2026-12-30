@@ -16,7 +16,8 @@ if Shaggy_ModuleIsOn and Shaggy_ModuleIsOn("ShaggyAuctions") then return end
 	            ShaggyTooltips and ShaggyDisenchant.
 	The game only lets buying, posting and cancelling happen from a click, so those are one click each.
 
-	Quick post (next to Buy) opens a small post box for the item you searched for (or the selected line): buyout,
+	Quick post (next to Buy) opens a small post box for the item you searched for (or the selected line), priced just
+	under the selected auction, or under the lowest one with none selected: buyout,
 	price per item, stacks, stack size, duration, filled in from the Sell page's price and settings. Clear empties the
 	search box and the results.
 	On the Sell page, shift-click a line to ignore that item (Post all skips it; Quick post still sells it); shift-click again to undo.
@@ -24,8 +25,8 @@ if Shaggy_ModuleIsOn and Shaggy_ModuleIsOn("ShaggyAuctions") then return end
 	"%" is a wildcard in the item name and seller name boxes: "%hagg%" finds Shaggy.
 	Shift-click an item (in your bags, a chat link, anywhere) to search for it on the Search page, or to pick it on
 	the Sell page. While the auction house is open, shift-click never opens the split-stack box.
-	Options (next to Scan) opens a panel to the side with the settings and search filters (category, subcategory,
-	required level, rarity, seller name, usable only, exact name). The filters are used only by the Search button in
+	Options (next to Scan) opens a panel to the side with the settings and search filters (category, subcategory with
+	the slot it is worn in, required level, rarity, seller name, usable only, exact name). The filters are used only by the Search button in
 	that panel; the Search button on the Search page always searches without them.
 	The auction house opens on this tab (can be switched off in Options); /sah or /shaggyauctions switches to it.
 	Skins (ShaggyOverlay) can restyle it through ShaggyAuctions.SetSkin.
@@ -248,7 +249,7 @@ local function Send()
 	Q.gen = (Q.gen or 0) + 1
 	Hush(job.all)
 	local f = job.f or {}
-	QueryAuctionItems(job.name or "", f.minLevel, f.maxLevel, 0, f.class or 0, f.subclass or 0, job.page or 0,
+	QueryAuctionItems(job.name or "", f.minLevel, f.maxLevel, f.slot or 0, f.class or 0, f.subclass or 0, job.page or 0,
 		f.usable and 1 or 0, f.quality or 0, job.all and true or false)
 	return true
 end
@@ -407,7 +408,7 @@ local function KeepFound(whole)
 end
 
 local function FinishScan(byID)
-	wipe(marketCache)
+	wipe(marketCache) wipe(SA.sureWorth or {})
 	KeepFound(not scan.paged)
 	local now = time()
 	local n = 0
@@ -675,7 +676,22 @@ end
 -- a money cell: gold, silver and copper each in their own place, so the amounts line up down a column;
 -- the g / s / c letters a little smaller than the numbers. cell:SetMoney(copper) (nil: empty)
 local MONEY_COLORS = { { 1, 0.84, 0 }, { 0.78, 0.78, 0.81 }, { 0.93, 0.65, 0.37 } }
-local LETTER_W, DIGITS_W = 9, 21 -- room for a small "g", and for "00" in the skin's wide font
+local LETTER_W, DIGITS_W = 9, 25 -- room for a small "g", and for "00" in the skin's wide font
+-- a text too long for its place (a very long number of gold, item or seller name) in smaller letters, so that none of
+-- it is cut off
+local function FitText(fs, w)
+	local file, size, flags = fs:GetFont()
+	if not size then return end
+	if size ~= fs.fitted then fs.full = size end   -- (the skin gave it its size)
+	if size ~= fs.full then size = fs.full fs:SetFont(file, size, flags) end
+	fs:SetWidth(0)
+	while size > 8 and fs:GetStringWidth() > w - 1 do
+		size = size - 0.5
+		fs:SetFont(file, size, flags)
+	end
+	fs:SetWidth(w)
+	fs.fitted = select(2, fs:GetFont())
+end
 local function MoneyCell(parent, x, w, h)
 	local cell = { parts = {}, parent = parent }
 	for k = 3, 1, -1 do
@@ -707,6 +723,7 @@ local function MoneyCell(parent, x, w, h)
 			part.letter:SetPoint("LEFT", self.parent, "LEFT", right - LETTER_W, -1)
 			part.num:ClearAllPoints()
 			part.num:SetWidth(nw)
+			part.w = nw
 			part.num:SetPoint("LEFT", self.parent, "LEFT", right - LETTER_W - nw, 0)
 			right = right - LETTER_W - nw - 2
 		end
@@ -734,6 +751,7 @@ local function MoneyCell(parent, x, w, h)
 				part.num:SetTextColor(unpack(MONEY_COLORS[k]))
 				part.letter:SetTextColor(unpack(MONEY_COLORS[k]))
 				part.num:SetText(k > 1 and (v[1] or (k == 3 and v[2])) and string.format("%02d", n) or n)
+				if k == 1 then FitText(part.num, part.w) end
 				part.num:Show() part.letter:Show()
 			else
 				part.num:Hide() part.letter:Hide()
@@ -767,45 +785,121 @@ local function DropList()
 	return dropList
 end
 
-local function Dropdown(parent, w, options, get, set)
+-- the lines of a list (a drop-down's, or the one beside it), under each other; the list is as wide as its longest line
+local function ListRows(L, labels, minW)
+	local widest = 0
+	for i, label in ipairs(labels) do
+		local r = L.rows[i]
+		if not r then
+			r = CreateFrame("Button", nil, L)
+			r:SetHeight(20)
+			local hl = r:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetTexture(1, 0.82, 0.55, 0.18)
+			r.text = Text(r, nil, "LEFT")
+			r.text:SetPoint("LEFT", 10, 0)
+			r.more = r:CreateTexture(nil, "OVERLAY")
+			r.more:SetTexture([[Interface\ChatFrame\ChatFrameExpandArrow]])
+			r.more:SetSize(14, 14)
+			r.more:SetPoint("RIGHT", -4, 0)
+			L.rows[i] = r
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", 4, -7 - (i - 1) * 20)
+		r:SetPoint("TOPRIGHT", -4, -7 - (i - 1) * 20)
+		r.text:SetText(label)
+		widest = math.max(widest, r.text:GetStringWidth() or 0)
+		r.more:Hide()
+		r:SetScript("OnEnter", nil)
+		r:Show()
+	end
+	for i = #labels + 1, #L.rows do L.rows[i]:Hide() end
+	L:SetWidth(math.max(minW, widest + 44))
+	L:SetHeight(#labels * 20 + 14)
+end
+
+-- the list beside a line of the drop-down that has more to choose from (Cloth: Head, Chest ...)
+local sideList
+local function SideList()
+	if sideList then return sideList end
+	sideList = CreateFrame("Frame", nil, DropList())
+	sideList:EnableMouse(true)
+	sideList:Hide()
+	SA.Plain("window", sideList)
+	Skinnable("window", sideList)
+	sideList.rows = {}
+	dropList:HookScript("OnHide", function() sideList:Hide() end)
+	return sideList
+end
+
+-- more(i): the labels beside line i and which of them is chosen now, or nil; setMore(i, k): one of those was picked
+local function Dropdown(parent, w, options, get, set, more, setMore)
 	local b = Button(parent, "", w, nil)
 	local arrow = b:CreateTexture(nil, "OVERLAY")
 	arrow:SetTexture([[Interface\ChatFrame\UI-ChatIcon-ScrollDown-Up]])
 	arrow:SetSize(18, 18)
 	arrow:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-	function b:Refresh() self:SetText(options[get()] or "") end
+	function b:Refresh()
+		self:SetText(options[get()] or "")
+		-- a long choice in smaller letters, clear of the arrow
+		local fs = self:GetFontString()
+		local file, size, flags = fs:GetFont()
+		if not size then return end
+		if size ~= self.fitted then self.full = size end
+		size = self.full
+		fs:SetFont(file, size, flags)
+		while size > 8 and fs:GetStringWidth() > w - 46 do
+			size = size - 0.5
+			fs:SetFont(file, size, flags)
+		end
+		self.fitted = select(2, fs:GetFont())
+	end
+	local function Colored(label, on) return (on and "|cffffffff" or "|cffffd100") .. label .. "|r" end
 	b:SetScript("OnClick", function(self)
 		local L = DropList()
 		if L:IsShown() and L.owner == self then L:Hide() return end
 		L.owner = self
+		if sideList then sideList:Hide() end
 		L:ClearAllPoints()
 		L:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, 2)
-		L:SetWidth(self:GetWidth())
-		L:SetHeight(#options * 20 + 14)
-		for i, label in ipairs(options) do
+		local labels, now = {}, get()
+		for i, label in ipairs(options) do labels[i] = Colored(label, i == now) end
+		ListRows(L, labels, self:GetWidth())
+		for i = 1, #labels do
 			local r = L.rows[i]
-			if not r then
-				r = CreateFrame("Button", nil, L)
-				r:SetHeight(20)
-				local hl = r:CreateTexture(nil, "HIGHLIGHT")
-				hl:SetAllPoints()
-				hl:SetTexture(1, 0.82, 0.55, 0.18)
-				r.text = Text(r, nil, "LEFT")
-				r.text:SetPoint("LEFT", 10, 0)
-				L.rows[i] = r
-			end
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", 4, -7 - (i - 1) * 20)
-			r:SetPoint("RIGHT", L, "RIGHT", -4, 0)
-			r.text:SetText((i == get() and "|cffffffff" or "|cffffd100") .. label .. "|r")
 			r:SetScript("OnClick", function()
 				L:Hide()
 				set(i)
 				b:Refresh()
 			end)
-			r:Show()
+			if more then
+				local names, chosen = more(i)
+				if names then r.more:Show() end
+				r:SetScript("OnEnter", function(row)
+					if not names then if sideList then sideList:Hide() end return end
+					local side = SideList()
+					local lines = {}
+					for k, label in ipairs(names) do lines[k] = Colored(label, k == chosen) end
+					ListRows(side, lines, 90)
+					for k = 1, #lines do
+						side.rows[k]:SetScript("OnClick", function()
+							L:Hide()
+							setMore(i, k)
+							b:Refresh()
+						end)
+					end
+					side:SetFrameLevel(L:GetFrameLevel() + 10)
+					side:ClearAllPoints()
+					-- (at the left when there is no room at the right)
+					if (L:GetRight() or 0) + side:GetWidth() > UIParent:GetWidth() then
+						side:SetPoint("TOPRIGHT", row, "TOPLEFT", -2, 7)
+					else
+						side:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 7)
+					end
+					side:Show()
+				end)
+			end
 		end
-		for i = #options + 1, #L.rows do L.rows[i]:Hide() end
 		L:Show()
 	end)
 	b:HookScript("OnHide", function(self) if dropList and dropList.owner == self then dropList:Hide() end end)
@@ -869,7 +963,8 @@ local function MakeList(parent, name, cols, rowsShown, onSelect, sortCol, desc)
 		h:SetSize(col[2], 18)
 		h:SetPoint("BOTTOMLEFT", box, "TOPLEFT", x, 1)
 		h.fs = Text(h, "head", col[3])
-		h.fs:SetAllPoints()
+		h.fs:SetPoint("LEFT")
+		h.fs:SetWidth(col[2])
 		h:SetScript("OnClick", function()
 			if L.sortCol == c then L.desc = not L.desc else L.sortCol, L.desc = c, c ~= 1 end
 			L:Sort()
@@ -953,7 +1048,10 @@ local function MakeList(parent, name, cols, rowsShown, onSelect, sortCol, desc)
 		local c, d = self.sortCol, self.desc
 		byCol, byDesc = c, d
 		tsort(self.data, SortRows)
-		for i, h in ipairs(self.heads) do h.fs:SetText(self.cols[i][1] .. (i == c and (d and " v" or " ^") or "")) end
+		for i, h in ipairs(self.heads) do
+			h.fs:SetText(self.cols[i][1] .. (i == c and (d and " v" or " ^") or ""))
+			FitText(h.fs, self.cols[i][2])
+		end
 	end
 	-- columns can be hidden (Options); the item column takes the room they leave
 	function L:Layout()
@@ -970,6 +1068,7 @@ local function MakeList(parent, name, cols, rowsShown, onSelect, sortCol, desc)
 				h:ClearAllPoints()
 				h:SetSize(col[2], 18)
 				h:SetPoint("BOTTOMLEFT", self.box, "TOPLEFT", x, 1)
+				FitText(h.fs, col[2])
 				h:Show()
 				for _, r in ipairs(self.rows) do
 					local fs = r.cells[c]
@@ -1017,6 +1116,7 @@ local function MakeList(parent, name, cols, rowsShown, onSelect, sortCol, desc)
 						fs:SetMoney(d[self.cols[c].money])
 					else
 						fs:SetText(cells[c] or "")
+						FitText(fs, self.cols[c][2] - (c == 1 and ROW_H + 3 or 0))
 						fs:Show()
 					end
 				end
@@ -1063,32 +1163,79 @@ SA.Status = Status
 local OwnerPass, DropResult -- below
 local search = { results = {}, seen = {}, noOwner = {}, sniping = false }
 
--- profit (deals and Sniper): in gold, or as % of what you pay ("Show profit as %" in Options)
+-- profit: in gold, or as % of what you pay ("Show profit as %" in Options); a loss in red
 local function ProfitCell(d)
-	if not d.profit then return "", -math.huge end
+	local p = d.profit
+	if not p then return "", -math.huge end
 	if DB().profitPct then
-		local pct = d.buyout > 0 and d.profit / d.buyout * 100 or 0
-		return "|cff40ff40+" .. floor(pct + 0.5) .. "%|r", pct
+		local pct = d.buyout > 0 and p / d.buyout * 100 or 0
+		local n = floor(pct + 0.5)
+		return n > 0 and "|cff40ff40+" .. n .. "%|r" or (n < 0 and "|cffff6060" or "|cffaaaaaa") .. n .. "%|r", pct
 	end
-	return "|cff40ff40+|r" .. Money(d.profit), d.profit
+	if p < 0 then return "|cffff6060-|r" .. Money(-p), p end
+	return "|cff40ff40+|r" .. Money(p), p
 end
 
--- item level and GearScore, for gear only (empty for other items). GearScore comes from the GearScoreLite
--- module when it is on.
-local function GearCells(link)
-	if not link then return "", -1, "", -1 end
-	local _, _, _, ilvl, _, _, _, _, equipLoc = GetItemInfo(link)
-	if not ilvl or not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BAG" then return "", -1, "", -1 end
-	local gs, gsSort = "", -1
-	if GearScore_GetItemScore then
-		local ok, score, _, _, r, g, b = pcall(GearScore_GetItemScore, link)
-		if ok and score and score > 0 then
-			gsSort = score
-			gs = r and string.format("|cff%02x%02x%02x%d|r", floor(min(max(r, 0), 1) * 255), floor(min(max(g or 1, 0), 1) * 255),
-				floor(min(max(b or 1, 0), 1) * 255), score) or tostring(score)
-		end
+-- what buying one of these to make money of it can bring: sold again at its market value (the auction house keeps 5%),
+-- to a vendor, or disenchanted, whichever is most (nil: nothing is known)
+local AH_CUT = 0.05
+local sureWorth = {}   -- [link] = the vendor's or the disenchanted, read once until prices change
+SA.sureWorth = sureWorth
+local function BestWorth(link)
+	if not link then return nil end
+	local sure = sureWorth[link]
+	if not sure then
+		sure = max(Worth("vendor", link) or 0, Worth("disenchant", link) or 0)
+		if GetItemInfo(link) then sureWorth[link] = sure end
 	end
-	return tostring(ilvl), ilvl, gs, gsSort
+	local m = Market(ItemID(link))
+	local best = max(sure, m and m * (1 - AH_CUT) or 0)
+	return best > 0 and best or nil
+end
+
+-- item level and GearScore, for gear only (empty for other items). The score is worked out here, on the scale that
+-- 3.3.5 players know (credits: CREDITS.md), the same as ShaggyTooltips shows it; no other addon is needed for it.
+local GearCells
+do
+	-- how much a slot counts
+	local SLOT = {
+		INVTYPE_HEAD = 1, INVTYPE_CHEST = 1, INVTYPE_ROBE = 1, INVTYPE_LEGS = 1, INVTYPE_2HWEAPON = 2,
+		INVTYPE_WEAPON = 1, INVTYPE_WEAPONMAINHAND = 1, INVTYPE_WEAPONOFFHAND = 1, INVTYPE_SHIELD = 1, INVTYPE_HOLDABLE = 1,
+		INVTYPE_SHOULDER = 0.75, INVTYPE_HAND = 0.75, INVTYPE_WAIST = 0.75, INVTYPE_FEET = 0.75,
+		INVTYPE_NECK = 0.5625, INVTYPE_WRIST = 0.5625, INVTYPE_FINGER = 0.5625, INVTYPE_CLOAK = 0.5625, INVTYPE_TRINKET = 0.5625,
+		INVTYPE_RANGED = 0.3164, INVTYPE_RANGEDRIGHT = 0.3164, INVTYPE_THROWN = 0.3164, INVTYPE_RELIC = 0.3164,
+	}
+	-- the scale: (item level - a) / b, by quality; one set for item levels above 120, one for those up to it
+	local HIGH = { [4] = { 91.45, 0.65 }, [3] = { 81.375, 0.8125 }, [2] = { 73, 1 } }
+	local LOW = { [4] = { 26, 1.2 }, [3] = { 0.75, 1.8 }, [2] = { 8, 2 } }
+	local function Score(quality, level, loc)
+		local slot = SLOT[loc]
+		if not slot then return 0 end
+		local bonus = 1
+		if quality == 5 then bonus, quality = 1.3, 4                       -- legendary: as an epic, and a third more
+		elseif quality == 0 or quality == 1 then bonus, quality = 0.005, 2  -- grey and white: next to nothing
+		elseif quality == 7 then quality, level = 3, 187.05 end             -- heirloom: as a level 80 blue
+		local s = (level > 120 and HIGH or LOW)[quality]
+		return s and max(0, floor((level - s[1]) / s[2] * slot * 1.8618 * bonus)) or 0
+	end
+	-- grey, white, green, blue, purple, orange, red: one step per thousand (an item is about a twelfth of a full set)
+	local STEPS = { { 0.55, 0.55, 0.55 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.5, 1 }, { 0.69, 0.28, 0.97 }, { 1, 0.5, 0 }, { 1, 0.25, 0.25 } }
+	local function Colored(score)
+		local at = score * 12 / 1000
+		local i = floor(at)
+		local a, b, t = STEPS[min(#STEPS, i + 1)], STEPS[min(#STEPS, i + 2)], at - i
+		local function Part(k) return floor((a[k] + (b[k] - a[k]) * t) * 255 + 0.5) end
+		return string.format("|cff%02x%02x%02x%d|r", Part(1), Part(2), Part(3), score)
+	end
+	function GearCells(link)
+		if not link then return "", -1, "", -1 end
+		local _, _, quality, ilvl, _, _, _, _, equipLoc = GetItemInfo(link)
+		if not ilvl or not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BAG" then return "", -1, "", -1 end
+		local score = Score(quality, ilvl, equipLoc)
+		if score <= 0 then return tostring(ilvl), ilvl, "", -1 end
+		return tostring(ilvl), ilvl, Colored(score), score
+	end
+	SA.GearCells = GearCells
 end
 
 -- per item link: coloured name, item level and GearScore (the same item shows up on many lines);
@@ -1118,6 +1265,11 @@ local function ResultRow(r, profit)
 	local id = ItemID(r.link)
 	local m = Market(id)
 	local pct = m and r.unit and r.unit / m or nil
+	-- (deals and the Sniper say what they bring; for any other auction it is worked out here)
+	if not profit and r.unit and not r.mine then
+		local worth = BestWorth(r.link)
+		profit = worth and (worth - r.unit) * r.count or nil
+	end
 	local d = { link = r.link, name = r.name, count = r.count, buyout = r.buyout, unit = r.unit, owner = r.owner, mine = r.mine,
 		page = r.page, query = r.query, f = r.f, profit = profit, index = r.index, gen = Q.gen, pct = pct, build = ResultCells }
 	local _, ps = ProfitCell(d)
@@ -1330,7 +1482,8 @@ local NO_FILTERS = { class = 0, subclass = 0, quality = 0 }
 local function Filters(use)
 	if not use then return NO_FILTERS end
 	local fl = DB().filters
-	return { class = fl.class or 0, subclass = (fl.class or 0) > 0 and fl.subclass or 0, minLevel = fl.minLevel,
+	return { class = fl.class or 0, subclass = (fl.class or 0) > 0 and fl.subclass or 0,
+		slot = (fl.class or 0) > 0 and fl.subclass and fl.slot or 0, minLevel = fl.minLevel,
 		maxLevel = fl.maxLevel, quality = fl.quality or 0, usable = fl.usable, exact = fl.exact,
 		seller = fl.seller and fl.seller ~= "" and fl.seller:lower() or nil, sellerWild = Wild(fl.seller) }
 end
@@ -1454,7 +1607,7 @@ local function StartSearch(kind, exact, useFilters, scanned)
 	wipe(search.seen)
 	wipe(search.noOwner)
 	search.asked, search.check = nil, nil
-	wipe(marketCache)
+	wipe(marketCache) wipe(SA.sureWorth or {})
 	if pages.search and pages.search.list then pages.search.list.selected = nil end
 	ShowResults()
 	local db = DB()
@@ -1966,9 +2119,9 @@ local function BuildSearch(p)
 	end, 25)
 	p.sniper:SetPoint("LEFT", de, "RIGHT", 4, 0)
 	p.list = MakeList(p, "ShaggyAuctionsSearchScroll", {
-		{ "Item", 2, "LEFT" }, { "Qty", 30, "RIGHT" }, { "iLvl", 34, "RIGHT" }, { "GS", 36, "RIGHT" },
-		{ "Each", 110, "RIGHT", money = "unit" }, { "Buyout", 110, "RIGHT", money = "buyout" }, { "Market", 64, "RIGHT" },
-		{ "Seller", 80, "LEFT" }, { "Profit", 72, "RIGHT" } }, 14, PreFetch, 7, false)
+		{ "Item", -62, "LEFT" }, { "Qty", 36, "RIGHT" }, { "iLvl", 38, "RIGHT" }, { "GS", 36, "RIGHT" },
+		{ "Each", 134, "RIGHT", money = "unit" }, { "Buyout", 134, "RIGHT", money = "buyout" }, { "Market", 64, "RIGHT" },
+		{ "Seller", 96, "LEFT" }, { "Profit", 72, "RIGHT" } }, 14, PreFetch, 7, false)
 	p.list:SetHidden(6, not DB().showBuyout)
 	p.list.box:SetPoint("TOPLEFT", 0, -60)
 	p.list.box:SetPoint("BOTTOMRIGHT", 0, 28)
@@ -2119,6 +2272,43 @@ local function StackPlan(it)
 	return size, max(stacks, 1)
 end
 
+-- what the auction house asks for posting (its deposit, which comes back if it sells): a part of what a vendor pays for the
+-- item, for every 12 hours. 15%, or 75% at the goblins' auction houses; ChromieCraft asks a tenth of that. nil: not known
+local GOBLINS = { ["Stranglethorn Vale"] = true, ["Tanaris"] = true, ["Winterspring"] = true }
+local function PostingCost(it, size, stacks, duration)
+	local vendor = it and select(11, GetItemInfo(it.link or it.id))
+	if not vendor then return nil end
+	local learned = DB().depositPart
+	local part = learned and learned[GetRealZoneText() or ""] or GOBLINS[GetRealZoneText() or ""] and 0.75 or 0.15
+	local tenth = SA.DepositFixOn() and (tonumber(DB().depositPct) or 10) / 100 or 1
+	-- (each stack is an auction of its own, and none costs less than a silver, or a tenth of that)
+	local one = max(floor(100 * tenth + 0.5), floor(vendor * size * part * 2 ^ ((duration or 3) - 1) * tenth + 0.001))
+	return one * stacks
+end
+SA.PostingCost = PostingCost
+-- with an item in the game's own sell slot the game says which of the two it is here: kept for this place
+local function LearnPart(it, count, duration)
+	local vendor = select(11, GetItemInfo(it.link or it.id))
+	local full = CalculateAuctionDeposit and CalculateAuctionDeposit(duration, count)
+	-- (a cheap item says nothing: its deposit is rounded)
+	if not vendor or not full or vendor * count < 1000 or full <= 0 then return end
+	local part = full / (vendor * count * 2 ^ (duration - 1))
+	local db = DB()
+	db.depositPart = db.depositPart or {}
+	db.depositPart[GetRealZoneText() or ""] = part > 0.4 and 0.75 or 0.15
+end
+local function CostWords(it, size, stacks, duration)
+	local cost = PostingCost(it, size, stacks, duration)
+	return cost and "Price to post:  " .. Money(cost) or ""
+end
+
+local function ShowCost()
+	local p, it = pages.sell, Selected()
+	if not it then p.deposit:SetText("") return end
+	local size, stacks = StackPlan(it)
+	p.deposit:SetText(CostWords(it, size, stacks, Saved(it.key).duration or DB().duration))
+end
+
 local function ShowSelected()
 	local p = pages.sell
 	local it = Selected()
@@ -2144,8 +2334,8 @@ local function ShowSelected()
 	p.duration:Refresh()
 	p.why:SetText(s.manual and "your own price (clear the box to use the suggestion)" or (why or ""))
 	local m = Market(it.id)
-	p.market:SetText(m and ("Market value: " .. Money(m)) or "Market value: unknown (run a full scan)")
-	p.deposit:SetText("")
+	p.market:SetText(m and ("Market value: " .. Money(m)) or "Market value: unknown (scan first)")
+	ShowCost()
 	p.loading = false
 end
 
@@ -2222,6 +2412,7 @@ local function Post(it, o)
 	local buyout = price * size
 	local bid = max(1, floor(buyout * (db.bid or 90) / 100))
 	local duration = s.duration or db.duration
+	pcall(LearnPart, it, size * stacks, duration)
 	StartAuction(bid, buyout, duration, size, stacks)
 	s.price = price
 	sell.posting, sell.postedAt, sell.wait = true, GetTime(), stacks > 1 and 30 or 2
@@ -2260,6 +2451,10 @@ SA.PostConfirmed = PostConfirmed
 -- Quick post (Search page): the item searched for (or the selected line), from your bags, at the Sell price
 -- the post box (Quick post): the item, buyout for a stack and per item, stacks, duration, Post / Close
 local box
+local function BoxCost()
+	if not box.it then return end
+	box.cost:SetText(CostWords(box.it, max(1, tonumber(box.size:GetText() or "") or 1), max(1, tonumber(box.stacks:GetText() or "") or 1), box.dur))
+end
 local function BoxUpdate(from)
 	if box.loading then return end
 	box.loading = true
@@ -2272,11 +2467,12 @@ local function BoxUpdate(from)
 		if v then box.buyout:SetText(MoneyText(v * size)) end
 	end
 	box.loading = false
+	BoxCost()
 end
 
 local function BuildBox()
 	box = CreateFrame("Frame", "ShaggyAuctionsPostBox", frame)
-	box:SetSize(300, 262)
+	box:SetSize(300, 284)
 	box:SetPoint("CENTER", frame, "CENTER", 0, 0)
 	box:SetFrameLevel(frame:GetFrameLevel() + 40)
 	box:EnableMouse(true)
@@ -2310,6 +2506,7 @@ local function BuildBox()
 			self:SetText(tostring(floor(box.it.count / max(1, tonumber(box.size:GetText() or "") or 1))))
 			box.loading = false
 		end
+		BoxCost()
 	end)
 	box.stacks:SetPoint("TOPLEFT", 24, -122)
 	local of = Text(box, nil, "CENTER")
@@ -2353,8 +2550,10 @@ local function BuildBox()
 	end)
 	box.maxSize:SetPoint("TOP", box.size, "BOTTOM", 0, -2)
 	Row("Duration:", -186)
-	box.duration = Dropdown(box, 120, DURATIONS, function() return box.dur or 3 end, function(v) box.dur = v end)
+	box.duration = Dropdown(box, 120, DURATIONS, function() return box.dur or 3 end, function(v) box.dur = v BoxCost() end)
 	box.duration:SetPoint("TOPRIGHT", -20, -182)
+	box.cost = Text(box, nil)
+	box.cost:SetPoint("TOPLEFT", 18, -214)
 	local post = Button(box, "Post", 110, function()
 		local it = box.it
 		if not it then return end
@@ -2370,16 +2569,37 @@ local function BuildBox()
 	close:SetPoint("BOTTOMRIGHT", -20, 16)
 end
 
-local function OpenBox(it)
+-- the price the post box opens with: under the auction that is selected in the results, or else under the lowest there is.
+-- (Beside your own when that is the one. With nobody to undercut it is the Sell page's price for the item.)
+local function QuickPrice(it, d)
+	local s = Saved(it.key)
+	local undercut = s.undercut or DB().undercut
+	local low = lowest[it.name]
+	local from, what
+	if d and d.unit then
+		if d.mine then return floor(d.unit), "the same as your selected auction" end
+		from, what = d.unit, "selected "
+	elseif low and time() - low.at <= 1800 and low.others then
+		if low.mine and low.mine <= low.others then return floor(low.mine), "you are lowest: your own price" end
+		from, what = low.others, "lowest "
+	else
+		local price, why = Suggest(it)
+		if s.manual then return s.manual, "your own price from the Sell page" end
+		return price, why
+	end
+	local m = Market(it.id)
+	return max(1, floor(from - undercut)), what .. Money(from) .. " - undercut" .. (m and (" (%d%% of market)"):format(from / m * 100 + 0.5) or "")
+end
+
+local function OpenBox(it, d)
 	if not box then BuildBox() end
 	local s = Saved(it.key)
 	local db = DB()
 	box.it = it
 	box.loading = true
 	box.title:SetText(ItemText(it.link, it.name) .. "  |cff999999(" .. it.count .. ")|r")
-	local price, why = Suggest(it)
-	price = s.manual or price
-	box.why:SetText(s.manual and "your own price from the Sell page" or (why or ""))
+	local price, why = QuickPrice(it, d)
+	box.why:SetText(why or "")
 	local size, stacks = StackPlan(it)
 	box.size:SetText(tostring(size))
 	box.stacks:SetText(tostring(stacks))
@@ -2388,6 +2608,7 @@ local function OpenBox(it)
 	box.dur = s.duration or db.duration
 	box.duration:Refresh()
 	box.loading = false
+	BoxCost()
 	box:Show()
 end
 
@@ -2416,6 +2637,7 @@ function SA.QuickPost()
 	if not it and count > 1 then Status("Several items in your bags match \"" .. name .. "\": select a line first.") return end
 	if not it then Status("No " .. name .. " in your bags to sell.") return end
 	-- the Sell page's ignore list only applies to Post all there; posting from here is a choice made on purpose
+	if current and d.unit and d.name == it.name then OpenBox(it, d) return end
 	local low = lowest[it.name]
 	if not low or time() - low.at > 1800 then
 		Status("Checking the price of " .. it.name .. "...")
@@ -2445,7 +2667,7 @@ end
 
 local function BuildSell(p)
 	p.list = MakeList(p, "ShaggyAuctionsSellScroll", {
-		{ "Item", 132, "LEFT" }, { "Have", 30, "RIGHT" }, { "Market", 70, "RIGHT" }, { "Price", 70, "RIGHT" } },
+		{ "Item", 90, "LEFT" }, { "Have", 40, "RIGHT" }, { "Market", 86, "RIGHT" }, { "Price", 86, "RIGHT" } },
 		16, function() ShowSelected() end, 1, false)
 	p.list.box:SetPoint("TOPLEFT", 0, -20)
 	p.list.box:SetPoint("BOTTOMRIGHT", -262, 28)
@@ -2487,6 +2709,7 @@ local function BuildSell(p)
 				p.price:SetText(MoneyText(price))
 				p.loading = false
 			end
+			ShowCost()
 		end)
 		e:SetPoint("TOPLEFT", panel, "TOPLEFT", 128, y + 4)
 		return e
@@ -2512,7 +2735,7 @@ local function BuildSell(p)
 		end)
 	p.duration:SetPoint("TOPLEFT", 124, -186)
 	p.deposit = Text(panel, "small")
-	p.deposit:SetPoint("TOPLEFT", 8, -216)
+	p.deposit:SetPoint("TOPLEFT", 8, -218)
 	local check = Button(panel, "Check price", 110, function()
 		local it = Selected()
 		if it then Check(it) end
@@ -2596,7 +2819,7 @@ end
 
 local function BuildAuctions(p)
 	p.list = MakeList(p, "ShaggyAuctionsOwnedScroll", {
-		{ "Item", 176, "LEFT" }, { "Qty", 34, "RIGHT" }, { "Your price", 90, "RIGHT" }, { "Lowest other", 90, "RIGHT" },
+		{ "Item", 168, "LEFT" }, { "Qty", 42, "RIGHT" }, { "Your price", 90, "RIGHT" }, { "Others", 90, "RIGHT" },
 		{ "Status", 90, "LEFT" }, { "Time left", 80, "LEFT" } }, 16, nil, 5, false)
 	p.list.box:SetPoint("TOPLEFT", 0, -20)
 	p.list.box:SetPoint("BOTTOMRIGHT", 0, 28)
@@ -2701,11 +2924,17 @@ local function BuildOptions()
 		h:SetPoint("TOPLEFT", 14, y)
 		h:SetText(text)
 	end
+	-- the settings are in smaller letters than the rest, so that their words fit in the scrolling box
+	local function Small(fs)
+		fs.skinSize = 13
+		if SA.skin then pcall(SA.skin, "text", fs, true) end
+	end
 	local function Check(parent, label, get, set, y)
 		local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 		c:SetSize(24, 24)
 		c:SetPoint("TOPLEFT", 10, y)
 		local fs = Text(c, nil)
+		if parent ~= o then Small(fs) end
 		fs:SetPoint("LEFT", c, "RIGHT", 2, 0)
 		fs:SetText(label)
 		c:SetScript("OnShow", function(self) self:SetChecked(get()) end)
@@ -2722,23 +2951,67 @@ local function BuildOptions()
 	for _, c in ipairs(CLASSES) do tinsert(cats, c) end
 	local cat = Dropdown(o, 150, cats, function() return (fl.class or 0) + 1 end, function(v)
 		fl.class = v > 1 and v - 1 or nil
-		fl.subclass = nil
+		fl.subclass, fl.slot = nil, nil
 		sub:Refresh()
 	end)
 	cat:SetPoint("TOPRIGHT", -16, -34)
 	Label(o, "Subcategory", o, 14, -68)
-	-- the subcategory list follows the category; it is filled in when opened
-	local subs = { "Any" }
-	sub = Dropdown(o, 150, subs, function() return (fl.subclass or 0) + 1 end, function(v) fl.subclass = v > 1 and v - 1 or nil end)
-	sub:SetPoint("TOPRIGHT", -16, -62)
-	local function FillSubs()
-		wipe(subs)
-		tinsert(subs, "Any")
-		if fl.class then for _, n in ipairs({ GetAuctionItemSubClasses(fl.class) }) do tinsert(subs, n) end end
+	-- the subcategory list follows the category; it is filled in when opened. Those with slots (Miscellaneous,
+	-- Cloth, Leather ...) have them in a list beside them. A line is { sub = the game's subcategory, names = its slots,
+	-- places = their places in the game's list }
+	local ARMOR, ARMOR_MISC = 2, 1
+	local subs, lines = { "Any" }, { {} }
+	-- the slots of a subcategory: names, and their places in the game's list (it gives a name and whether to show it)
+	local function Slots(class, i)
+		local names, places = {}, {}
+		if not GetAuctionInvTypes then return names, places end
+		local t = { n = select("#", GetAuctionInvTypes(class, i)), GetAuctionInvTypes(class, i) }
+		for k = 1, t.n, 2 do
+			local name = t[k] and _G[t[k]]
+			if name and t[k + 1] then tinsert(names, name) tinsert(places, (k + 1) / 2) end
+		end
+		return names, places
 	end
+	local function FillSubs()
+		wipe(subs) wipe(lines)
+		tinsert(subs, "Any") tinsert(lines, {})
+		if not fl.class then return end
+		for i, n in ipairs({ GetAuctionItemSubClasses(fl.class) }) do
+			local names, places = Slots(fl.class, i)
+			local line = { sub = i }
+			if #names > 1 then line.names, line.places = names, places end
+			tinsert(subs, n) tinsert(lines, line)
+		end
+	end
+	local function Chosen()
+		for i, line in ipairs(lines) do
+			if line.sub == fl.subclass then
+				for k, place in ipairs(line.places or {}) do if place == fl.slot then return i, k end end
+				return i
+			end
+		end
+		return 1
+	end
+	sub = Dropdown(o, 150, subs, function() return (Chosen()) end,
+		function(v) fl.subclass, fl.slot = lines[v].sub, nil end,
+		function(v)
+			local at, k = Chosen()
+			return lines[v].names, at == v and k or nil
+		end,
+		function(v, k) fl.subclass, fl.slot = lines[v].sub, lines[v].places[k] end)
+	sub:SetPoint("TOPRIGHT", -16, -62)
 	sub:HookScript("PreClick", FillSubs)
 	local refreshSub = sub.Refresh
-	function sub:Refresh() FillSubs() refreshSub(self) end
+	function sub:Refresh()
+		FillSubs()
+		local i, k = Chosen()
+		-- the button says both ("Cloth: Chest"), but of Armor's Miscellaneous only the slot (nothing else has a Finger)
+		if k then
+			local misc = fl.class == ARMOR and fl.subclass == ARMOR_MISC
+			subs[i] = (misc and "" or subs[i] .. ": ") .. lines[i].names[k]
+		end
+		refreshSub(self)
+	end
 	Label(o, "Required level", o, 14, -96)
 	local function Level(key, x)
 		local e = Edit(o, 36, function(self) fl[key] = tonumber(self:GetText() or "") end)
@@ -2792,6 +3065,7 @@ local function BuildOptions()
 	local function Num(label, key, y)
 		local l = Label(c, label, c, 4, y)
 		l:SetWidth(196)
+		Small(l)
 		local e = Edit(c, 48, function(self) local v = tonumber(self:GetText() or "") if v then DB()[key] = v end end)
 		e:SetPoint("TOPRIGHT", -4, y + 4)
 		e:SetScript("OnShow", function(self) self:SetText(tostring(DB()[key])) end)
@@ -2841,7 +3115,7 @@ local function PlaceOptions(away)
 	o:SetParent(away and UIParent or frame)
 	o:SetFrameStrata(away and "HIGH" or frame:GetFrameStrata())
 	if away then o:SetPoint("CENTER") o.close:Show()
-	else o:SetPoint("TOPLEFT", frame, "TOPRIGHT", -2, 1) o.close:Hide() end
+	else o:SetPoint("TOPLEFT", frame, "TOPRIGHT", -2, 0) o.close:Hide() end
 end
 
 function SA.ToggleOptions()

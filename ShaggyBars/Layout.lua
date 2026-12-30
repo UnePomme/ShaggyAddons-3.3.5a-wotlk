@@ -29,6 +29,7 @@ local BARS = {
 		castpet = { enabled = true, height = 14, p = "BOTTOMLEFT", rp = "BOTTOMLEFT", scale = 1, width = 180, x = 735.78, y = 160.41 },
 		castplayer = { enabled = true, height = 22, p = "BOTTOMLEFT", rp = "BOTTOMLEFT", scale = 1, width = 260, x = 717.8, y = 125.57 },
 		casttarget = { enabled = true, height = 18, p = "BOTTOMLEFT", rp = "BOTTOMLEFT", scale = 1, width = 240, x = 736.65, y = 214.01 },
+		combo = { empty = true, enabled = true, gap = 10, p = "BOTTOM", rp = "BOTTOM", scale = 1, size = 26, x = 0, y = 240 },
 		heal = { across = false, blocker = true, bw = 130, byGroup = true, color = "class", cure = true, enabled = true, gap = 3, gapX = 20, gapY = 3, h = 38, headers = true, hideParty = true, iconSize = 14, icons = 4, incoming = true, longBuffs = false, look = "bar", p = "TOPLEFT", party = true, perLine = 3, pets = false, power = true, raid = true, range = true, rp = "BOTTOMLEFT", scale = 1.1, solo = true, split = false, text = "none", tips = true, tipsCombat = true, w = 100, x = 12.94, y = 851.94 },
 		healg1 = { enabled = true, p = "TOPLEFT", rp = "TOPLEFT", scale = 1.1, x = 20, y = -140 },
 		healg2 = { enabled = true, p = "TOPLEFT", rp = "TOPLEFT", scale = 1.1, x = 205, y = -140 },

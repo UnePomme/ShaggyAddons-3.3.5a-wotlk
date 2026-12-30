@@ -1,4 +1,4 @@
-# ShaggyBuffs 1.24
+# ShaggyBuffs 1.33
 
 Paladin blessings for a group, in place of PallyPower. `/sbuffs` (or `/shaggybuffs`) opens the assignments.
 
@@ -44,6 +44,9 @@ The same bar, with what your class has. Right-click the gem for its settings.
 - **Buff buttons**: priest (Fortitude, Spirit, Shadow Protection), mage (Arcane Intellect), druid (Mark of the
   Wild), death knight (Horn of Winter). Each shows how many in the group lack it, or how long it has left. Click
   casts the group version on someone who lacks it; right-click casts the single one; Shift-click renews anyway.
+- **Buffs for one person**: druid (Thorns), shaman (Earth Shield), priest (Fear Ward), warrior (Vigilance), mage (Focus
+  Magic). Click casts it on the one it is for; target someone in your group and right-click to make it for them from
+  then on. Until then it is for you, where it can go on yourself.
 - **Buffs only you can have** (Inner Fire, Vampiric Embrace, Bone Shield, Trueshot Aura): red while missing, click
   to cast.
 

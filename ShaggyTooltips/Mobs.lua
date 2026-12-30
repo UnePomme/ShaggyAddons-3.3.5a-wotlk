@@ -10,6 +10,7 @@
 	  Skinning      the skill it asks, green when you have it (herbs, ore and engineers' scrap the same)
 	  Pockets       what a rogue finds
 	  Reputation    what killing it gives or takes
+	  Can use       what it can do to you: stun, fear, silence and so on, with the spell that does it (Shift: all of its spells)
 	  Immune        to which stuns, slows, fears and so on it is immune, and to which kinds of magic
 	  Drops         only while Shift is held: all of it, with the chance and what things are worth
 	The tooltip of a creature or a player in the world is at the mouse (a setting).
@@ -95,6 +96,7 @@ local function Get(id)
 		local least, most, every, school = (f[11] or ""):match("^(%d+)%-(%d+)%-([%d%.]+)%-?(%d?)$")
 		if least then c.hits = { tonumber(least), tonumber(most), every, tonumber(school) } end
 		c.low = f[12]
+		c.can = f[13]
 		known[id] = c
 	end
 	return c or nil
@@ -185,6 +187,27 @@ local function Immune(c)
 	return out
 end
 
+-- what it can do to you: the letter in the list -> its name (in the order of the list: the worst first)
+local CAN = { t = "Stun", f = "Fear", s = "Silence", c = "Incapacitate", p = "Polymorph", z = "Sleep", d = "Disorient", m = "Mind control", r = "Root", w = "Slow",
+	a = "Disarm", i = "Interrupt", k = "Knock back", h = "Less healing", b = "Mana burn" }
+local function Can(list, all)
+	local out = {}
+	for kind, spells in (list or ""):gmatch("(%a)([%d,]+)") do
+		local names, met = {}, {}
+		for id in spells:gmatch("%d+") do
+			local name = GetSpellInfo(tonumber(id))
+			if name and not met[name] and (all or #names == 0) then met[name] = true names[#names + 1] = name end
+		end
+		local what = CAN[kind]
+		if what then
+			-- (a spell called Fear or Silence says it already)
+			if #names == 0 or #names == 1 and names[1]:lower() == what:lower() then out[#out + 1] = what
+			else out[#out + 1] = what .. GREY .. " (" .. table.concat(names, ", ") .. ")|r|cffffffff" end
+		end
+	end
+	return out
+end
+
 local STAND = { [0] = "hated", "hostile", "unfriendly", "neutral", "friendly", "honored", "revered", "exalted" }
 local standing, stoodAt
 local function Standing(name)
@@ -265,8 +288,8 @@ local function Big(n)
 	end
 end
 
--- (low: what it does at low health is the same in every difficulty)
-local function Add(tip, unit, c, all, low)
+-- (low, can: what it does at low health and what it can do to you are the same in every difficulty)
+local function Add(tip, unit, c, all, low, can)
 	local level = UnitLevel(unit) or 1
 	if level < 1 then level = 83 end
 	if On("mobHealth") then
@@ -319,6 +342,10 @@ local function Add(tip, unit, c, all, low)
 		end
 		if #out > 0 then tip:AddLine("Low health: |cffffffff" .. table.concat(out, ", ") .. "|r", 1, 0.5, 0.25, true) end
 	end
+	if On("mobCan") and UnitCanAttack("player", unit) then
+		local list = Can(can, all)
+		if #list > 0 then tip:AddLine("Can use: |cffffffff" .. table.concat(list, ", ") .. "|r", 1, 0.5, 0.25, true) end
+	end
 	if On("mobImmune") then
 		local im = Immune(c)
 		if #im > 0 then tip:AddLine("Immune: |cffffffff" .. table.concat(im, ", ") .. "|r", 1, 0.5, 0.25, true) end
@@ -369,7 +396,7 @@ GameTooltip:HookScript("OnTooltipSetUnit", function(tip)
 	local all = IsShiftKeyDown()
 	tip.shaggyMob = id
 	local before = tip:NumLines()
-	Add(tip, unit, Here(c), all, c.low)
+	Add(tip, unit, Here(c), all, c.low, c.can)
 	if tip:NumLines() > before then tip:Show() end
 end)
 

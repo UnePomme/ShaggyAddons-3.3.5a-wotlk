@@ -56,7 +56,7 @@ SA.RefreshOptions = Refresh
 
 local function Create()
 	win = CreateFrame("Frame", "ShaggyAlertWindow", UIParent)
-	win:SetWidth(400) win:SetHeight(532)
+	win:SetWidth(400) win:SetHeight(366)
 	win:SetPoint("CENTER", 0, 40)
 	win:SetFrameStrata("HIGH")
 	win:SetToplevel(true)
@@ -121,25 +121,6 @@ local function Create()
 	local what = Button(win, "What hit me?", 140, function() SlashCmdList["SHAGGYALERT"]("last") end,
 		"Names, in chat, the last spells that hurt you and whether each sounds an alert.")
 	what:SetPoint("LEFT", fight, "RIGHT", 6, 0)
-
-	y = y - 40
-	local rhead = win:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	rhead.skinSize = 16
-	rhead:SetPoint("TOPLEFT", 16, y)
-	rhead:SetText("Rare creatures")
-	y = y - 20
-	SA.RareDB()
-	Check(y, "rare", "Alert when a rare of this zone is near", "A horn, its name on the screen, and a button that targets it.")
-	local rt = Button(win, "Test", 60, function() SA.RareCommand("test") end)
-	rt:SetPoint("TOPRIGHT", -16, y - 1)
-	local pick = Button(win, "Choose...", 90, function() SA.ToggleRareList() end, "Every rare with a tick: unticked, a rare sounds no alert and has no skull on the map.")
-	pick:SetPoint("TOPRIGHT", -16, y + 24)
-	y = y - 26
-	Check(y, "rareNeeded", "Only the rares I still need for an achievement", "Bloody Rare (Outland) and Frostbitten (Northrend). Everywhere else nothing sounds.") y = y - 26
-	local m = Check(y, "rareMap", "Mark on the map where rares are found", "A small skull at each place a rare of the zone can be. The mouse over it names the rare.")
-	m:HookScript("OnClick", function() SA.RarePins() end)
-	y = y - 26
-	Check(y, "rareMark", "Put a skull over the rare when I target it")
 
 	local note = win:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	note.skinSize = 12

@@ -136,6 +136,9 @@ local function Start(cd, start, duration)
 	if t.size ~= size then
 		t.size = size
 		t.text:SetFont(FONT, size, "OUTLINE")
+		-- (in a Shaggy window the look writes it in its own font, whose letters are wider: not a third bigger, as other text)
+		t.text.skinSize = size * 1.08
+		if t.text.shaggyFontObj ~= nil and ShaggySkin and ShaggySkin.Font then ShaggySkin.Font(t.text, t.text.skinSize, true) end
 	end
 	t.endAt = SB.RealStart(start) + duration
 	t.long = duration >= 2.5

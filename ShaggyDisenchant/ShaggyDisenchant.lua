@@ -11,7 +11,7 @@ if Shaggy_ModuleIsOn and Shaggy_ModuleIsOn("ShaggyDisenchant") then return end
 	The button at the bottom works on the highlighted line (the first one, unless you click another).
 	It is a secure button, so one click is one cast, the way the game wants it.
 
-	Safety: items in an equipment set are never listed; soulbound items and epics only when ticked.
+	Safety: items in an equipment set are never listed; soulbound items, items not bound yet (BoE) and epics only when ticked.
 	Right-click a line to skip that item until you log out; Shift-right-click to skip it for good
 	(the "Skipped" button lists those and lets you bring them back).
 	Items that cannot be disenchanted are never listed: they are known beforehand (NoDisenchant.lua).
@@ -43,6 +43,7 @@ local function DB()
 	db.skip = type(db.skip) == "table" and db.skip or {}
 	db.cant = nil     -- (an older list, made as the game refused items: NoDisenchant.lua does that job now)
 	if db.soulbound == nil then db.soulbound = true end
+	if db.boe == nil then db.boe = true end
 	if db.epics == nil then db.epics = true end
 	if db.mill == nil then db.mill = true end
 	if db.prospect == nil then db.prospect = true end
@@ -138,9 +139,10 @@ local function Build()
 							action, spell = "Prospect", prospect
 						end
 					end
-					if action == "Disenchant" and not db.soulbound and ITEM_SOULBOUND
-						and TooltipHas(bag, slot, ITEM_SOULBOUND)[ITEM_SOULBOUND] then
-						action = nil
+					-- (yours for good, or one that could still be sold: each has its tick)
+					if action == "Disenchant" and ITEM_SOULBOUND and not (db.soulbound and db.boe) then
+						local bound = TooltipHas(bag, slot, ITEM_SOULBOUND)[ITEM_SOULBOUND]
+						if (bound and not db.soulbound) or (not bound and not db.boe) then action = nil end
 					end
 					if action and inSets[id] and not freed[id] then
 						held[id] = { link, inSets[id] }
@@ -240,16 +242,15 @@ local function ButtonTip()
 	GameTooltip:Show()
 end
 
--- its text: a tenth larger than on the other buttons, and in the middle of the button (the look's letters sit low in
--- their line, so the line goes up a little)
+-- its text: a tenth larger than on the other buttons, and in the middle of the button
 local function ButtonText(b)
 	b = b or button
 	local fs = b:GetFontString()
 	if not fs then return end
 	local file, _, flags = fs:GetFont()
-	if SD.skin and file then fs:SetFont(file, 17.6, flags) end
+	if SD.skin and file then fs:SetFont(file, 17.6 * (ShaggySkin and ShaggySkin.LETTER or 1), flags) end
 	fs:ClearAllPoints()
-	fs:SetPoint("CENTER", b, "CENTER", 0, SD.skin and 2 or 0)
+	fs:SetPoint("CENTER", b, "CENTER", 0, fs.shaggyUp and 1 or 0)     -- (as high as the words of the other framed buttons)
 end
 
 -- the secure button: parented to UIParent (not to the window), so the window stays a plain frame that
@@ -617,7 +618,8 @@ local function Create()
 	frame.empty:SetJustifyH("LEFT")
 
 	local c1 = Check(frame, "Soulbound", "soulbound", nil, "Also list soulbound items for disenchanting.")
-	local c2 = Check(frame, "Epics", "epics", c1, "Also list epic (purple) items for disenchanting.")
+	local cb = Check(frame, "BoE", "boe", c1, "Also list items that are not soulbound yet: you could still sell or trade these.")
+	local c2 = Check(frame, "Epics", "epics", cb, "Also list epic (purple) items for disenchanting.")
 	local c3 = Check(frame, "Mill", "mill", c2, "List herbs you can mill (stacks of 5 or more).")
 	local c4 = Check(frame, "Prospect", "prospect", c3, "List ore you can prospect (stacks of 5 or more).")
 
@@ -762,7 +764,7 @@ local function Create()
 		if InCombatLockdown() then return end
 		Pin()
 		if mouse == "RightButton" then
-			frame:SetWidth(WIDTH) frame:SetHeight(HEIGHT)
+			frame:SetWidth(math.max(WIDTH, Narrowest())) frame:SetHeight(HEIGHT)
 			DB().width, DB().height = nil, nil
 			Fit()
 			return
@@ -782,6 +784,16 @@ local function Create()
 		GameTooltip:Show()
 	end)
 	grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- (never narrower than its ticks, whatever size was saved: looked at once the letters have their size)
+	local wide = CreateFrame("Frame", nil, frame)
+	wide:SetScript("OnShow", function(self) self.t = 0 end)
+	wide:SetScript("OnUpdate", function(self, e)
+		self.t = (self.t or 0) + e
+		if self.t < 0.05 or pulled then return end
+		self.t = -1
+		local need = Narrowest()
+		if frame:GetWidth() < need - 0.5 and not InCombatLockdown() then Pin() frame:SetWidth(need) Fit() end
+	end)
 	frame:SetScript("OnSizeChanged", Fit)
 	Fit()
 

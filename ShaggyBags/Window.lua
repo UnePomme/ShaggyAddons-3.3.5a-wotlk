@@ -289,6 +289,7 @@ function Window:Create()
 	self.who:SetHeight(20)
 	self.who:SetPoint("TOPLEFT", 10, -8)
 	self.who.text = self.who:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	self.who.text.skinSize = 20       -- (as large as the headings of the other windows)
 	self.who.text:SetPoint("LEFT")
 	self.who:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	self.who:SetScript("OnClick", function(_, mouse) self:NextChar(mouse == "RightButton" and -1 or 1) end)
@@ -787,12 +788,27 @@ pending:SetScript("OnUpdate", function(self)
 	end
 	self.layout = nil
 end)
--- The count on a slot: a third bigger than the game's, white, a one-pixel black shadow, no outline. To make it
+-- The count on a slot (its size is a setting, countSize): a little bigger than the game's, white, a one-pixel black shadow, no outline. To make it
 -- readable on any icon, a soft shade on every item's icon, darkest in the lower right where the number is (shown
 -- or hidden with the item when the slots are painted). The shade is a texture in the number's own layer: the game always draws text over
 -- the textures of its layer.
 -- Whoever sets the font afterwards (the skin does, the first time the bags open) is put right at once, so the
 -- number looks the same the first time and every time after.
+-- A number wider than its slot (100, say) is written smaller, so that none of it is lost.
+local function CountSize(self, font)
+	local size = self.shaggyWant
+	if self.shaggyBusy or not size or type(font) ~= "string" then return end
+	self.shaggyBusy = true
+	size = size * 0.85 * (SB.DB().countSize or 100) / 100
+	-- (the look's font draws its letters bigger than its size says)
+	if font:lower():find("shaggyreliquary", 1, true) then size = size * (ShaggySkin and ShaggySkin.LETTER or 1) end
+	self:SetFont(font, size)
+	local slot = self:GetParent()
+	local room = (slot and slot:GetWidth() or 0) - 5
+	local wide = self:GetStringWidth() or 0
+	if room > 5 and wide > room then self:SetFont(font, math.max(7, size * room / wide)) end
+	self.shaggyBusy = nil
+end
 function SB.CountLook(ct, want)
 	ct.skinSize, ct.shaggyWant = want, want
 	if not ct.shaggyShade then
@@ -811,20 +827,16 @@ function SB.CountLook(ct, want)
 	end
 	if not ct.shaggyFontHook and hooksecurefunc then
 		ct.shaggyFontHook = true
-		hooksecurefunc(ct, "SetFont", function(self, font, fsize, flags)
-			if self.shaggyBusy or type(font) ~= "string" then return end
-			if (flags and flags ~= "") or math.abs((tonumber(fsize) or 0) - (self.shaggyWant or 0)) > 0.5 then
-				self.shaggyBusy = true
-				self:SetFont(font, self.shaggyWant or fsize)
-				self.shaggyBusy = nil
-			end
+		-- a pixel further right and down than the game has it
+		local p, rel, rp, x, y = ct:GetPoint(1)
+		if p then ct:SetPoint(p, rel, rp, (x or 0) + 1, (y or 0) - 1) end
+		hooksecurefunc(ct, "SetFont", function(self, font) CountSize(self, font) end)
+		hooksecurefunc(ct, "SetText", function(self)
+			local text = self:GetText()
+			if text ~= self.shaggyText then self.shaggyText = text CountSize(self, (self:GetFont())) end
 		end)
 	end
-	local font, fsize, flags = nil, nil, nil
-	if ct.GetFont then font, fsize, flags = ct:GetFont() end
-	if type(font) == "string" and (math.abs((tonumber(fsize) or 0) - want) > 0.5 or (flags and flags ~= "")) then
-		ct:SetFont(font, want)
-	end
+	if ct.GetFont then CountSize(ct, (ct:GetFont())) end
 	if ct.SetShadowColor then ct:SetShadowColor(0, 0, 0, 1) ct:SetShadowOffset(1, -1) end
 	if ct.SetTextColor then ct:SetTextColor(1, 1, 1) end
 end

@@ -336,7 +336,9 @@ function SB.Visibility(bar)
 	-- the action bars go while in a vehicle, when the vehicle bar is set to do so
 	if bar.isAction and SB.VehicleHides and SB.VehicleHides() then
 		parts[#parts + 1] = "[vehicleui] hide"
-		parts[#parts + 1] = "[bonusbar:5] hide"
+		-- (turned into something, or in charge of another, without a vehicle's own bar: what you can do then is on bar 1,
+		-- which turns to that page, and the game shows no other bar for it. So bar 1 stays; the others are of no use)
+		if bar.id ~= 1 then parts[#parts + 1] = "[bonusbar:5] hide" end
 	end
 	if #parts == 0 and not bar.visBase then
 		UnregisterStateDriver(bar, "visibility")

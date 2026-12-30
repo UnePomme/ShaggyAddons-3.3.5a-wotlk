@@ -102,8 +102,8 @@ local function Fill(parent, layer, r, g, b, a)
 	t:SetVertexColor(r, g, b, a)
 	return t
 end
-local function Button(words, w, click, tip)
-	local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+local function Button(words, w, click, tip, parent)
+	local b = CreateFrame("Button", nil, parent or page, "UIPanelButtonTemplate")
 	b:SetWidth(w) b:SetHeight(22)
 	b:SetText(words)
 	b:SetScript("OnClick", click)
@@ -125,7 +125,7 @@ local function Dress(f)
 end
 
 -- the report, to copy
-local function Copy()
+local function Copy(words)
 	if not copy then
 		copy = CreateFrame("Frame", "ShaggyAnalyticsReport", UIParent)
 		copy:SetWidth(640) copy:SetHeight(420)
@@ -153,12 +153,14 @@ local function Copy()
 		if ShaggySkin and ShaggySkin.Dress then pcall(ShaggySkin.Dress, copy) end
 	end
 	local e = copy.edit
-	e.words = S.Report(DB().statsPeriod, DB().statsChar)
+	e.words = type(words) == "string" and words or S.Report(DB().statsPeriod, DB().statsChar)
 	copy:Show()
 	e:SetText(e.words)
 	e:SetFocus()
 	e:HighlightText()
 end
+
+SA.CopyText = Copy
 
 -- /sanalytics clear
 StaticPopupDialogs["SHAGGYANALYTICS_CLEAR"] = {
@@ -169,10 +171,10 @@ StaticPopupDialogs["SHAGGYANALYTICS_CLEAR"] = {
 
 local function MakePage()
 	page = CreateFrame("Frame", nil, window)
-	page:SetAllPoints()
+	page:SetPoint("TOPLEFT", 0, -28) page:SetPoint("BOTTOMRIGHT")
 	for k, p in ipairs(PERIODS) do
 		local b = Button(p[2], p[3], function() DB().statsPeriod = p[1] S.Flush() Draw() end)
-		if k == 1 then b:SetPoint("TOPLEFT", 190, -12) else b:SetPoint("LEFT", periodButtons[k - 1], "RIGHT", 4, 0) end
+		if k == 1 then b:SetPoint("TOPLEFT", LEFT, -12) else b:SetPoint("LEFT", periodButtons[k - 1], "RIGHT", 4, 0) end
 		b.period = p[1]
 		periodButtons[k] = b
 	end
@@ -195,7 +197,7 @@ local function MakePage()
 		GameTooltip:Show()
 	end)
 	page.who:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	Button("Copy", 90, Copy, "All of it as text, for the time picked."):SetPoint("TOPRIGHT", -42, -12)
+	Button("Copy", 90, function() Copy() end, "All of it as text, for the time picked."):SetPoint("TOPRIGHT", -16, -12)
 	page.sum = Text(page, 13)
 	page.sum:SetPoint("TOPLEFT", LEFT + 4, -45)
 	-- the headings: click to sort
@@ -239,8 +241,9 @@ local function MakePage()
 	page:EnableMouseWheel(true)
 	page:SetScript("OnMouseWheel", function(_, d) top = top - d * 3 Draw() end)
 	-- the one picked
-	local side = Fill(page, "BACKGROUND", 0, 0, 0, 0.35)
-	side:SetPoint("TOPLEFT", SIDE - 10, -64) side:SetPoint("BOTTOMRIGHT", -16, 14)
+	local side = SA.Kit.Frame(page, SIDE - 13, -60, -9, 9)
+	local box = SA.Kit.Frame(page, 8, -60, 0, 9)
+	box:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", SIDE - 16, 9)
 	page.details = Text(page, 13)
 	page.details:SetPoint("TOPLEFT", SIDE, -72)
 	page.details:SetWidth(window:GetWidth() - SIDE - 24) page.details:SetHeight(416)
@@ -287,7 +290,8 @@ local function MakePage()
 			row:SetWidth(at - LEFT)
 			Dress(row)
 		end
-		side:SetPoint("TOPLEFT", SIDE - 10 + more, -64)
+		side:SetPoint("TOPLEFT", SIDE - 13 + more, -60)
+		box:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", SIDE - 16 + more, 9)
 		page.details:SetPoint("TOPLEFT", SIDE + more, -72)
 		page.details:SetWidth(window:GetWidth() - SIDE - more - 24) page.details:SetHeight(416 + dh)
 		Draw()
@@ -307,9 +311,30 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the window, and its corner: pull it for more lines and more room
 -- ------------------------------------------------------------------------------------------------
-local W0, H0, MOST_W, MOST_H = 888, 512, 1500, 1000
+local W0, H0, MOST_W, MOST_H = 888, 540, 1500, 1000
 local floor, min, max = math.floor, math.min, math.max
-local function Fit() page.Fit(max(0, floor(window:GetWidth() + 0.5) - W0), max(0, floor(window:GetHeight() + 0.5) - H0)) end
+local pages, tabs = {}, nil
+-- (the first one is made with the window, the others when they are first looked at)
+local TABS = { { "addons", "Addons", 90, "How you use the Shaggy addons." }, { "server", "Server", 90, "How many play on this server, over time.", "MakeServerPage" },
+	{ "speed", "Speed", 84, "What your addons cost: memory, processor time, frame rate, stutters.", "MakeSpeedPage" },
+	{ "events", "Events", 90, "What the game tells the addons, the combat log, and when creatures cast their spells.", "MakeEventsPage" } }
+local function Fit()
+	local dw, dh = max(0, floor(window:GetWidth() + 0.5) - W0), max(0, floor(window:GetHeight() + 0.5) - H0)
+	for _, p in pairs(pages) do p.Fit(dw, dh) end
+end
+-- which: the first word of one of TABS
+local function Show(which)
+	local make
+	for _, t in ipairs(TABS) do if t[1] == which then make = t[5] and SA[t[5]] end end
+	if not pages[which] then
+		if make then pages[which] = make(window) Fit() else which = "addons" end
+	end
+	DB().page = which
+	for k, p in pairs(pages) do if k ~= which then p:Hide() end end
+	pages[which]:Show()
+	SA.serverPage = pages.server
+	for k, b in pairs(tabs) do if k == which then b:Disable() else b:Enable() end end
+end
 local function Size(w, h)
 	w, h = floor(max(W0, min(MOST_W, w)) + 0.5), floor(max(H0, min(MOST_H, h)) + 0.5)
 	if w == floor(window:GetWidth() + 0.5) and h == floor(window:GetHeight() + 0.5) then return end
@@ -385,9 +410,18 @@ local function Create()
 	title:SetText("ShaggyAnalytics")
 	CreateFrame("Button", nil, window, "UIPanelCloseButton"):SetPoint("TOPRIGHT", 0, 0)
 	MakePage()
+	pages.addons = page
+	tabs = {}
+	for k, t in ipairs(TABS) do
+		local b = Button(t[2], t[3], function() Show(t[1]) end, t[4], window)
+		if k == 1 then b:SetPoint("LEFT", title, "RIGHT", 24, 0) else b:SetPoint("LEFT", tabs[TABS[k - 1][1]], "RIGHT", 4, 0) end
+		tabs[t[1]] = b
+	end
+	SA.tabs = tabs
 	if ShaggySkin and ShaggySkin.Dress then pcall(ShaggySkin.Dress, window) end
 	Corner()
 	Fit()
+	Show(DB().page or "addons")
 	SA.window, SA.page, SA.rows, SA.list, SA.Copy = window, page, rows, list, function() Copy() return copy.edit.words end
 end
 
@@ -396,8 +430,15 @@ function ShaggyAnalytics_Toggle()
 	if window:IsShown() then window:Hide() else window:Show() end
 end
 
+function SA.Open(which)
+	if not window then Create() end
+	Show(which)
+	window:Show()
+end
+
 SLASH_SHAGGYANALYTICS1 = "/sanalytics"
 SLASH_SHAGGYANALYTICS2 = "/shaggyanalytics"
+SLASH_SHAGGYANALYTICS3 = "/san"
 SlashCmdList["SHAGGYANALYTICS"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "clear" then StaticPopup_Show("SHAGGYANALYTICS_CLEAR") return end
@@ -407,5 +448,10 @@ SlashCmdList["SHAGGYANALYTICS"] = function(msg)
 		DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyAnalytics|r: " .. (SA.Sends() and "sending is on. What is sent: point at \"Send Analytics\" in the window." or "sending is off. Nothing leaves this computer."))
 		return
 	end
+	local first, rest = msg:match("^(%S*)%s*(.*)$")
+	if first == "server" then SA.Open("server") return end
+	if first == "perf" and rest == "" and SA.Perf then SA.Perf.Login() return end
+	if (first == "speed" or first == "perf") and SA.Perf then SA.Perf.Command(rest) return end
+	if (first == "events" or first == "timers") and SA.EventsCommand then SA.EventsCommand(rest) return end
 	ShaggyAnalytics_Toggle()
 end

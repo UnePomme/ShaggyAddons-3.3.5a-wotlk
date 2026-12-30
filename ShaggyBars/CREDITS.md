@@ -16,15 +16,11 @@
 - The Diablo parts (`DiabloArt.lua`, `DiabloUnits.lua`, `PerfBar.lua`) and the Overlay (`Overlay.lua`, from ShaggyOverlay):
   Shaggy's own code from the ShaggyAIO pack.
   The orb drawing follows DiabolicUI's orb handler.
-- Artwork and the Exocet font in `media/` come from **DiabolicUI** by **Lars Norberg** (Goldpaw), used unchanged under
+- Artwork in `media/` comes from **DiabolicUI** by **Lars Norberg** (Goldpaw), used unchanged under
   the MIT License (see `media/LICENSE-DiabolicUI.txt`).
 - The look of the settings window (`skin/`, shared by the Shaggy addons): DiabolicUI artwork as above (see
-  `skin/LICENSE-DiabolicUI.txt`); the Exocet font in `skin/` is the same face as the one in `media/fonts/`.
-- `skin/ExocetSmallCaps.ttf` is `skin/ExocetSmall.ttf` with its small letters redrawn as smaller capitals (so capital
-  letters stand out); made by Shaggy from the same font file.
+  `skin/LICENSE-DiabolicUI.txt`).
 - The Blizzard bar (`BlizzardArt.lua`): new code by Shaggy; the artwork is the game's own (Interface\MainMenuBar), not
   shipped here.
-- `media/fonts/ExocetRoundO.ttf` is the Exocet font with a plain round O (the original O has a cross in it), as
-  ShaggyOverlay used it.
-- `skin/ExocetSmallCapsBig.ttf` is `ExocetSmallCaps.ttf` with its letters drawn a fifth bigger, for the game's
-  floating names (which have no size to set); made by Shaggy from the same font file.
+- The font `ShaggyReliquary.ttf` was drawn by Shaggy for these addons.
+- The stone on the Escape menu (`media/textures/MenuGrain.tga`, `MenuGlint.tga`) was drawn by Shaggy for this addon.

@@ -113,6 +113,8 @@ local SHORT = { GUILD = "G", OFFICER = "O", PARTY = "P", PARTY_LEADER = "PL", RA
 	BATTLEGROUND = "BG", BATTLEGROUND_LEADER = "BGL" }
 
 local function Shorten(text)
+	-- (only what somebody says there: "Joined Channel: [1. General]" and the like keep the name, or they say nothing)
+	if not text:find("|Hplayer:", 1, true) then return text end
 	return (text:gsub("|Hchannel:([^|]+)|h%[([^%]]+)%]|h", function(kind, label)
 		local num = label:match("^(%d+)%.")
 		local short = num or SHORT[kind:upper()]

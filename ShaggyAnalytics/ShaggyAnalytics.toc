@@ -1,11 +1,17 @@
 ## Interface: 30300
-## Title: ShaggyAnalytics|cFF00FF00 v1.3|r
-## Notes: How you use the Shaggy addons: windows, commands, settings changed, errors, memory. Can send it to their maker, if you tick that. /sanalytics
+## Title: ShaggyAnalytics|cFF00FF00 v1.33|r
+## Notes: How you use the Shaggy addons: windows, commands, settings changed, errors. How many play on the server, what your addons cost, and when creatures cast. Can send it to their maker, if you tick that. /sanalytics
 ## Author: Shaggy
-## Version: 1.3
+## Version: 1.33
 ## SavedVariables: ShaggyAnalyticsDB
 
 skin\ShaggySkin.lua
 Stats.lua
+Kit.lua
+Perf.lua
+Fights.lua
+Events.lua
 Share.lua
+Server.lua
+ServerPage.lua
 Page.lua

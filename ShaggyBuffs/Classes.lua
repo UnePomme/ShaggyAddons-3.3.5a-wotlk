@@ -8,6 +8,9 @@
 	                    how many in the group lack it, or how long it has left. Click casts the group version
 	                    (Prayer, Gift, Brilliance) on someone who lacks it; right-click the single one. Buffs that
 	                    are only for you (Inner Fire, Trueshot Aura...) are cast on you.
+	  For one person    a button for each buff that goes on one person, mostly the tank (Thorns, Earth Shield, Fear Ward,
+	                    Vigilance, Focus Magic). Click casts it on the one it is for; right-click makes it for your
+	                    target. It is for you until someone is chosen, where the buff can go on yourself.
 	Classes with nothing of the kind (rogues) have no bar.
 	Stands down while the ShaggyAIO pack's own group-buff bar is running.
 ]]
@@ -17,6 +20,7 @@ local floor = math.floor
 -- pick = the spells to choose one of, best first (the first you know is taken until you choose)
 -- single / group = the buff for one, and for the whole group; have = the buffs that already cover it
 -- me = a buff only you can have; self = a buff you cast that reaches the group around you
+-- one = a buff for one person; own = it can go on yourself
 -- main = the class's main buff: its button wears the arm icon, as the paladin's buff button does
 local ARM = [[Interface\Icons\Spell_Nature_Strength]]
 local COW = [[Interface\Icons\Spell_Nature_Polymorph_Cow]]
@@ -25,6 +29,7 @@ local DATA = {
 	MAGE = {
 		{ key = "armor", pick = { 30482, 6117, 7302, 168 }, label = "Armor" },                       -- Molten, Mage, Ice, Frost Armor
 		{ main = true, key = "int", single = 1459, group = 23028, have = { 1459, 23028, 61024, 61316, 54424 } },  -- Arcane Intellect / Brilliance
+		{ key = "focus", one = 54646 },                                                               -- Focus Magic
 	},
 	WARLOCK = {
 		{ key = "armor", pick = { 28176, 706, 687 }, label = "Armor" },                              -- Fel Armor, Demon Armor, Demon Skin
@@ -34,13 +39,16 @@ local DATA = {
 		{ main = true, key = "fort", single = 1243, group = 21562, have = { 1243, 21562 } },                      -- Fortitude
 		{ key = "spirit", single = 14752, group = 27681, have = { 14752, 27681, 54424 } },           -- Divine Spirit
 		{ key = "shadow", single = 976, group = 27683, have = { 976, 27683 } },                      -- Shadow Protection
+		{ key = "ward", one = 6346, own = true },                                                     -- Fear Ward
 		{ key = "embrace", me = 15286 },                                                              -- Vampiric Embrace
 	},
 	DRUID = {
 		{ main = true, key = "mark", single = 1126, group = 21849, have = { 1126, 21849 } },                      -- Mark / Gift of the Wild
+		{ key = "thorns", one = 467, own = true },                                                    -- Thorns
 	},
 	WARRIOR = {
 		{ key = "shout", pick = { 6673, 469 }, label = "Shout" },                                     -- Battle Shout, Commanding Shout
+		{ key = "vigilance", one = 50720 },                                                           -- Vigilance
 	},
 	DEATHKNIGHT = {
 		{ key = "presence", pick = { 48266, 48263, 48265 }, label = "Presence" },                    -- Blood, Frost, Unholy
@@ -53,6 +61,7 @@ local DATA = {
 	},
 	SHAMAN = {
 		{ key = "shield", pick = { 52127, 324 }, label = "Shield" },                                  -- Water Shield, Lightning Shield
+		{ key = "earth", one = 974, own = true },                                                     -- Earth Shield
 	},
 }
 
@@ -65,6 +74,7 @@ local function Char()
 	local c = SBF.Char()
 	if type(c.pick) ~= "table" then c.pick = {} end      -- key -> the spell chosen
 	if type(c.hide) ~= "table" then c.hide = {} end      -- key -> true: no button for it
+	if type(c.on) ~= "table" then c.on = {} end          -- key -> who a buff for one person is for
 	return c
 end
 
@@ -108,7 +118,7 @@ end
 -- how long this unit still has that buff (0: not at all)
 local function Left(unit, e)
 	local best = 0
-	for _, id in ipairs(e.have or { e.me or e.self or e.single }) do
+	for _, id in ipairs(e.have or { e.me or e.self or e.one or e.single }) do
 		local name = GetSpellInfo(id)
 		if name then
 			local found, _, _, _, _, _, expires = UnitBuff(unit, name)
@@ -138,12 +148,27 @@ end
 -- does this entry give a button at all (do you know the spell)?
 local function Known(e)
 	if e.pick then return Picked(e) ~= nil end
-	local id = e.me or e.self or e.single
+	local id = e.me or e.self or e.one or e.single
 	local _, _, known = Spell(id)
 	return known
 end
 
+-- who a buff for one person is for: the one chosen while they are in the group, else you (if it can go on yourself)
+local function ForWhom(e)
+	local name = Char().on[e.key]
+	if name then
+		for _, u in ipairs(Units()) do if UnitName(u) == name then return u, name end end
+	end
+	if e.own then return "player", UnitName("player") end
+end
+
 local function State(e)
+	if e.one then
+		local unit = ForWhom(e)
+		if not unit or not Usable(unit) then return 0, 0, 0 end
+		local t = Left(unit, e)
+		return t <= 0 and 1 or 0, t, 1
+	end
 	if e.me then
 		local t = Left("player", e)
 		return t <= 0 and 1 or 0, t, 1
@@ -182,7 +207,7 @@ local function Paint()
 					b.text:SetText("")
 					SBF.Colour(b, nil)
 				elseif missing > 0 then
-					b.text:SetText(e.me and "" or missing)
+					b.text:SetText((e.me or e.one) and "" or missing)
 					b.text:SetTextColor(1, 0.3, 0.25)
 					SBF.Colour(b, "bad")
 				else
@@ -217,9 +242,16 @@ local function Layout()
 						b:SetAttribute("unit", nil)
 					else
 						-- a class's main buff wears the arm (the cow, after the secret gem); the lesser ones their own icon
-						local _, icon = Spell(e.me or e.self or e.single)
+						local _, icon = Spell(e.me or e.self or e.one or e.single)
 						if e.main then icon = db.moo and COW or ARM end
 						b.icon:SetTexture(icon)
+						-- (for a click in combat, before which nothing can be settled)
+						if e.one then
+							local unit = ForWhom(e)
+							b:SetAttribute("type", unit and "spell" or nil)
+							b:SetAttribute("spell", (Spell(e.one)))
+							b:SetAttribute("unit", unit)
+						end
 					end
 					b:ClearAllPoints()
 					b:SetPoint("LEFT", bar, "LEFT", x, 0)
@@ -245,7 +277,35 @@ local function Aim(b, mouse)
 	if InCombatLockdown() then return end
 	local e = b.entry
 	local unit, spell
-	if e.me or e.self then
+	if e.one then
+		spell = Spell(e.one)
+		if mouse == "RightButton" then
+			-- for your target from now on (yourself, or nobody targeted: for you again)
+			local name = UnitExists("target") and UnitIsPlayer("target") and UnitIsFriend("player", "target") and UnitName("target") or nil
+			local inGroup
+			for _, u in ipairs(Units()) do if name and UnitName(u) == name then inGroup = true end end
+			if name and UnitIsUnit("target", "player") then name = nil end
+			if name and not inGroup then
+				-- (someone outside the group gets it once)
+				unit = "target"
+			elseif not name and not e.own then
+				SBF.Print("target someone in your group first: " .. spell .. " can't go on yourself.")
+			else
+				Char().on[e.key] = name
+				SBF.Print(spell .. " is for " .. (name or "you") .. " from now on.")
+			end
+		end
+		if not unit then unit = ForWhom(e) end
+		if not unit then
+			if mouse ~= "RightButton" then SBF.Print("target someone in your group and right-click: " .. spell .. " is for them from then on.") end
+		elseif not UnitIsUnit(unit, "player") and IsSpellInRange(spell, unit) ~= 1 then
+			SBF.Print((UnitName(unit) or "?") .. " is not in range.")
+			unit = nil
+		elseif Left(unit, e) >= (SBF.DB().warn or 120) and not IsShiftKeyDown() then
+			SBF.Print((UnitIsUnit(unit, "player") and "you have" or (UnitName(unit) or "?") .. " has") .. " it (Shift-click to renew anyway).")
+			unit = nil
+		end
+	elseif e.me or e.self then
 		spell, unit = Spell(e.me or e.self), "player"
 	else
 		local single = Spell(e.single)
@@ -282,6 +342,16 @@ local function Tooltip(b)
 		local _, name = Picked(e)
 		GameTooltip:SetText(name or e.label)
 		GameTooltip:AddLine("Click to cast it. Which " .. e.label:lower() .. " this is: in the window (right-click the gem).", 1, 1, 1, true)
+	elseif e.one then
+		local unit, name = ForWhom(e)
+		GameTooltip:SetText(Spell(e.one) or "")
+		if unit then
+			local t = Left(unit, e)
+			GameTooltip:AddDoubleLine("For " .. (UnitIsUnit(unit, "player") and "you" or name), t <= 0 and "|cffff4040missing|r" or TimeText(t), 1, 1, 1, 1, 1, 1)
+		else
+			GameTooltip:AddLine("For nobody yet", 1, 1, 1)
+		end
+		GameTooltip:AddLine("Click: cast it. Right-click: it is for your target from now on" .. (e.own and " (with nobody targeted: for you)" or "") .. ". Shift-click: renew anyway.", 0.6, 0.6, 0.6, true)
 	elseif e.me or e.self then
 		GameTooltip:SetText(Spell(e.me or e.self) or "")
 		GameTooltip:AddLine("Click to cast it.", 1, 1, 1)
@@ -409,7 +479,7 @@ local function CreateWindow()
 	end
 	y = y - 4
 	for _, e in ipairs(entries) do
-		local name = e.pick and (e.label .. " button") or (Spell(e.me or e.self or e.single))
+		local name = e.pick and (e.label .. " button") or (Spell(e.me or e.self or e.one or e.single))
 		if name then
 			local c = Tick(14, y, e.pick and name or ("Button: " .. name), "A button for it on the bar (when you know the spell).", nil,
 				function(v) Char().hide[e.key] = (not v) and true or nil end)
@@ -458,6 +528,8 @@ function SBF.ClassStart()
 	SBF.On("RAID_ROSTER_UPDATE", Again)
 	SBF.On("LEARNED_SPELL_IN_TAB", Again)
 	SBF.On("ACTIVE_TALENT_GROUP_CHANGED", Again)
+	-- (the last moment to settle what the clicks do: a buff for one person can then be renewed in combat)
+	SBF.On("PLAYER_REGEN_DISABLED", Again)
 	SBF.On("PLAYER_REGEN_ENABLED", function() if pending then Layout() end end)
 	-- the spellbook may not be readable in the very first moment
 	SBF.After(3, Layout)

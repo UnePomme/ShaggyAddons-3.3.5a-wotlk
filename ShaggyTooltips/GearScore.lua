@@ -8,10 +8,11 @@
 	  Player tooltips  "GearScore 5234 (item level 232)" for players you point at. The game only tells an addon what
 	                   someone wears when they are close enough to inspect, so the number appears a moment after you
 	                   point at them, and is remembered for the session.
+	                   "Talents Protection (0/53/18)" comes with it: the tree with the most points, and the points
 	  Character sheet  your own GearScore under your model; the same on the inspect window
 
 	Not asked for in combat, nor while you have someone's inspect window open (it would disturb it).
-	/stt has a tick for each of the three.
+	/stt has a tick for each.
 ]]
 local ST = ShaggyTooltips
 if not ST or ST.ItemScore then return end
@@ -104,6 +105,7 @@ local function DB()
 	if type(db) ~= "table" then db = {} ShaggyTooltipsDB.tooltips = db end
 	if db.gs == nil then db.gs = true end
 	if db.gsPlayers == nil then db.gsPlayers = true end
+	if db.specPlayers == nil then db.specPlayers = true end
 	if db.gsSheet == nil then db.gsSheet = true end
 	return db
 end
@@ -146,22 +148,67 @@ local lastAsk = 0
 
 local function Text(score, level) return score .. "  |cffaaaaaa(item level " .. level .. ")|r" end
 
-local function ShowOnTip(name, score, level)
-	local tip = GameTooltip
-	if not tip:IsShown() then return end
-	local tname, unit = tip:GetUnit()
-	if tname ~= name then return end
-	local r, g, b = ST.ScoreColor(score)
-	local n = tip.shaggyGS
+-- a line of the tooltip that may come later than the rest: put in its place when it is there already
+local function Line(tip, key, label, text, r, g, b)
+	local n = tip[key]
 	local left = n and _G["GameTooltipTextLeft" .. n]
-	if left and left:GetText() == "GearScore" then
+	if left and left:GetText() == label then
 		local right = _G["GameTooltipTextRight" .. n]
-		if right then right:SetText(Text(score, level)) right:SetTextColor(r, g, b) right:Show() end
+		if right then right:SetText(text) right:SetTextColor(r, g, b) right:Show() end
 	else
-		tip:AddDoubleLine("GearScore", Text(score, level), 1, 0.82, 0, r, g, b)
-		tip.shaggyGS = tip:NumLines()
+		tip:AddDoubleLine(label, text, 1, 0.82, 0, r, g, b)
+		tip[key] = tip:NumLines()
 	end
-	tip:Show()
+end
+
+-- is the tooltip still about this player?
+local function About(name)
+	return GameTooltip:IsShown() and GameTooltip:GetUnit() == name
+end
+
+local function ShowOnTip(name, score, level)
+	if not DB().gsPlayers or not About(name) then return end
+	Line(GameTooltip, "shaggyGS", "GearScore", Text(score, level), ST.ScoreColor(score))
+	GameTooltip:Show()
+end
+
+-- ---------- talents: the tree with the most points, and the points in all three ----------
+local specs = {}      -- name -> { text, when }
+local triedSpec = {}  -- name -> when their talents were last asked for
+local specAsk         -- { name, class, at } while waiting for the game to send someone's talents
+
+-- "Protection  (0/53/18)", or nil. The game holds the talents of the last player asked about and does not say whose
+-- they are: class (its name in the game's code) tells at least that they are not those of another class.
+local function SpecText(inspect, class)
+	local group = GetActiveTalentGroup and GetActiveTalentGroup(inspect, false) or 1
+	local points, best, most = {}, nil, 0
+	for i = 1, 3 do
+		local name, _, spent, file = GetTalentTabInfo(i, inspect, false, group)
+		if not name then return nil end
+		if inspect and class and type(file) == "string" and file:upper():sub(1, #class) ~= class then return nil end
+		points[i] = spent or 0
+		if points[i] > most then best, most = name, points[i] end
+	end
+	if not best then return nil end
+	return best .. "  |cffaaaaaa(" .. table.concat(points, "/") .. ")|r"
+end
+
+local function SpecLine(text) Line(GameTooltip, "shaggySpec", "Talents", text, 1, 1, 1) end
+
+local function SpecReady()
+	local a = specAsk
+	specAsk = nil
+	if InspectFrame and InspectFrame:IsShown() and InspectFrame.unit and UnitExists(InspectFrame.unit) then
+		a = { name = UnitName(InspectFrame.unit), class = select(2, UnitClass(InspectFrame.unit)), at = GetTime() }
+	end
+	if not a or not a.name or GetTime() - a.at > 4 then return end
+	local text = SpecText(true, a.class)
+	if not text then return end
+	specs[a.name] = { text, GetTime() }
+	if DB().specPlayers and About(a.name) then
+		SpecLine(text)
+		GameTooltip:Show()
+	end
 end
 
 local function CanAsk(unit)
@@ -170,29 +217,28 @@ local function CanAsk(unit)
 	return GetTime() - lastAsk > 1.2
 end
 
-GameTooltip:HookScript("OnTooltipCleared", function(tip) tip.shaggyGS = nil end)
+GameTooltip:HookScript("OnTooltipCleared", function(tip) tip.shaggyGS, tip.shaggySpec = nil, nil end)
 GameTooltip:HookScript("OnTooltipSetUnit", function(tip)
-	if not DB().gsPlayers then return end
+	local db = DB()
+	if not db.gsPlayers and not db.specPlayers then return end
 	local name, unit = tip:GetUnit()
 	if not name or not unit or not UnitIsPlayer(unit) then return end
 	if UnitIsUnit(unit, "player") then
+		local spec = db.specPlayers and SpecText(false)
+		if spec then SpecLine(spec) end
 		local score, level = ST.UnitScore("player")
-		if score then
-			local r, g, b = ST.ScoreColor(score)
-			tip:AddDoubleLine("GearScore", Text(score, level), 1, 0.82, 0, r, g, b)
-			tip.shaggyGS = tip:NumLines()
-		end
+		if db.gsPlayers and score then Line(tip, "shaggyGS", "GearScore", Text(score, level), ST.ScoreColor(score)) end
 		return
 	end
-	local c = cache[name]
-	if c then
-		local r, g, b = ST.ScoreColor(c[1])
-		tip:AddDoubleLine("GearScore", Text(c[1], c[2]), 1, 0.82, 0, r, g, b)
-		tip.shaggyGS = tip:NumLines()
-	end
-	-- ask the game for their gear (again after half a minute: they may have changed something)
-	if (not c or GetTime() - c[3] > 30) and CanAsk(unit) then
-		lastAsk = GetTime()
+	local c, s = cache[name], specs[name]
+	if db.specPlayers and s then SpecLine(s[1]) end
+	if db.gsPlayers and c then Line(tip, "shaggyGS", "GearScore", Text(c[1], c[2]), ST.ScoreColor(c[1])) end
+	-- ask the game for their gear and talents (again after half a minute: they may have changed something)
+	local now = GetTime()
+	if ((db.gsPlayers and (not c or now - c[3] > 30)) or (db.specPlayers and now - math.max(s and s[2] or -99, (triedSpec[name] or -99) - 20) > 30)) and CanAsk(unit) then
+		lastAsk = now
+		triedSpec[name] = now      -- (no answer: not again for ten seconds)
+		specAsk = { name = name, class = select(2, UnitClass(unit)), at = now }
 		asked = { name = name, guid = UnitGUID(unit), at = lastAsk, unit = unit }
 		NotifyInspect(unit)
 	end
@@ -277,6 +323,7 @@ ev:RegisterEvent("UNIT_INVENTORY_CHANGED")
 ev:RegisterEvent("INSPECT_TALENT_READY")
 ev:SetScript("OnEvent", function(self, event, unit)
 	if event == "INSPECT_TALENT_READY" then
+		SpecReady()
 		ST.InspectSheet()
 	elseif InspectFrame and InspectFrame:IsShown() and unit == InspectFrame.unit then
 		ST.InspectSheet()

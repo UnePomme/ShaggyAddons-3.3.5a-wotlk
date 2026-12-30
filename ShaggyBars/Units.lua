@@ -11,7 +11,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]
 
 -- over the middle of the screen beside the target bar; the pet above the health orb
@@ -192,6 +192,123 @@ local function Make(spec)
 	return f
 end
 
+-- ------------------------------------------------------------------------------------------------
+-- combo points: five small orbs in the look of the big ones, red for each point on your target (all five: brighter). The game's
+-- own sit on its target frame, which the Diablo target bar takes the place of
+-- ------------------------------------------------------------------------------------------------
+SB.defaults.combo = { enabled = true, p = "BOTTOM", rp = "BOTTOM", x = 0, y = 240, scale = 1, size = 26, gap = 10, empty = true }
+local ORB = MEDIA .. "textures\\DiabolicUI_"
+local combo
+
+local function ComboLook()
+	local c, row = combo.cfg, combo.row
+	local n = 0
+	if combo.try then n = 3
+	elseif c.enabled ~= false and UnitExists("target") then
+		n = GetComboPoints(UnitHasVehicleUI and UnitHasVehicleUI("player") and "vehicle" or "player", "target") or 0
+	end
+	-- (the empty places: while you live on energy, as a rogue or a cat, and have an enemy before you)
+	local ready = c.enabled ~= false and c.empty and UnitPowerType("player") == 3 and UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+	if n == 0 and not ready then row:Hide() return end
+	for i, o in ipairs(row) do
+		if i <= n then
+			if n >= #row then o.fill:SetVertexColor(1, 0.22, 0.08) else o.fill:SetVertexColor(0.80, 0.06, 0.04) end
+			o.fill:Show()
+		else o.fill:Hide() end
+	end
+	row:Show()
+end
+
+local function ComboLayout(f)
+	local c = f.cfg
+	local size, gap = c.size or 26, c.gap or 10
+	f:SetWidth(5 * size + 4 * gap) f:SetHeight(size)
+	for i, o in ipairs(f.row) do
+		o:SetWidth(size) o:SetHeight(size)
+		o:ClearAllPoints()
+		o:SetPoint("LEFT", f, "LEFT", (i - 1) * (size + gap), 0)
+		for _, t in ipairs({ o.back, o.ring }) do t:SetWidth(size * 256 / 150) t:SetHeight(size * 256 / 150) end
+	end
+	ComboLook()
+end
+
+local function MakeCombo()
+	local f = CreateFrame("Frame", "ShaggyBarsCombo", UIParent)
+	combo = f
+	f.row = CreateFrame("Frame", nil, f)
+	f.row:SetAllPoints()
+	for i = 1, 5 do
+		local o = CreateFrame("Frame", nil, f.row)
+		o.back = o:CreateTexture(nil, "BACKGROUND")
+		o.back:SetTexture(ORB .. "PlayerGlobes_150x150_Backdrop")
+		o.back:SetVertexColor(0, 0, 0, 1)
+		o.back:SetPoint("CENTER")
+		o.fill = o:CreateTexture(nil, "BORDER")
+		o.fill:SetTexture(ORB .. "HealthGlobe512x512_Gradient")
+		o.fill:SetAllPoints()
+		o.shade = o:CreateTexture(nil, "ARTWORK")
+		o.shade:SetTexture(ORB .. "HealthGlobe512x512_Shade")
+		o.shade:SetVertexColor(0.1, 0.1, 0.1, 0.9)
+		o.shade:SetAllPoints()
+		o.ring = o:CreateTexture(nil, "OVERLAY")
+		o.ring:SetTexture(ORB .. "PlayerGlobes_150x150_Border")
+		o.ring:SetPoint("CENTER")
+		f.row[i] = o
+	end
+	SB.Register(f, "combo", "Combo points")
+	f.canDisable, f.visOK = true, true
+	f.Layout = ComboLayout
+	f.Enable = function(self)
+		self:Show()
+		-- the game's own step aside (until the interface is next loaded)
+		local game = rawget(_G, "ComboFrame")
+		if game and not self.hidGame then
+			self.hidGame = true
+			game:UnregisterAllEvents()
+			game:Hide()
+		end
+		ComboLook()
+	end
+	f.Disable = function() ComboLook() end
+	f.Unlocked = function(self, on) self.try = on ComboLook() end
+	f.ExtraOptions = function(self, w)
+		local c = self.cfg
+		local function Again() ComboLayout(self) SB.UpdateMover(self) end
+		w.Text("Your combo points on the target, as a rogue or a druid in cat form. Unlock the bars to move them.", "|cffaaaaaa")
+		w.Slider("Size of the orbs", 14, 60, 1, function() return c.size or 26 end, function(v) c.size = v Again() end)
+		w.Slider("Space between them", 0, 40, 1, function() return c.gap or 10 end, function(v) c.gap = v Again() end)
+		w.Check("Show the empty places too", function() return c.empty end, function(v) c.empty = v Again() end)
+		w.Text("With this on, the game's own combo points are put away. Switch it off and reload to have them back (only with the game's target frame).", "|cffaaaaaa")
+	end
+	local ev = CreateFrame("Frame")
+	for _, e in ipairs({ "UNIT_COMBO_POINTS", "PLAYER_COMBO_POINTS", "PLAYER_TARGET_CHANGED", "UPDATE_SHAPESHIFT_FORM", "UNIT_DISPLAYPOWER", "UNIT_FACTION", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD" }) do ev:RegisterEvent(e) end
+	ev:SetScript("OnEvent", ComboLook)
+	ComboLayout(f)
+	SB.Apply(f)
+end
+
 function SB.BuildUnits()
 	for _, spec in ipairs(UNITS) do Make(spec) end
+	MakeCombo()
+end
+
+-- ------------------------------------------------------------------------------------------------
+-- the right-click menu of a player of the other faction: with Invite and Whisper
+-- The game leaves both out for them. A server that lets the factions play together (ChromieCraft) takes the invitation
+-- all the same; one that does not says so itself.
+-- ------------------------------------------------------------------------------------------------
+if UnitPopup_HideButtons then
+	hooksecurefunc("UnitPopup_HideButtons", function()
+		local menu = UIDROPDOWNMENU_INIT_MENU
+		local unit = menu and menu.unit
+		if not unit or menu.which ~= "PLAYER" or not UnitIsPlayer(unit) or UnitCanCooperate("player", unit) then return end
+		local mine, theirs = UnitFactionGroup("player"), UnitFactionGroup(unit)
+		local _, server = UnitName(unit)
+		-- (not in a battleground, where they are the enemy)
+		if not mine or not theirs or mine == theirs or (server and server ~= "") or UnitInBattleground("player") then return end
+		local shown = UnitPopupShown[UIDROPDOWNMENU_MENU_LEVEL]
+		for i, what in ipairs(UnitPopupMenus.PLAYER) do
+			if what == "WHISPER" or (what == "INVITE" and not UnitInParty(unit) and not UnitInRaid(unit)) then shown[i] = 1 end
+		end
+	end)
 end

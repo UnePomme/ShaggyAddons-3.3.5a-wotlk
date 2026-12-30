@@ -433,6 +433,7 @@ local function Star(list, i, parent, size)
 	local s = list[i]
 	if not s then
 		s = CreateFrame("Button", nil, parent)
+		s.shaggyPin = true
 		s:SetWidth(size) s:SetHeight(size)
 		s.tex = s:CreateTexture(nil, "OVERLAY")
 		s.tex:SetAllPoints()
@@ -466,6 +467,7 @@ function A.Stars()
 				s.way = way
 				s:SetFrameLevel(parent:GetFrameLevel() + 9)
 				s:ClearAllPoints()
+				s:SetWidth(18 * SM.PinScale()) s:SetHeight(18 * SM.PinScale())
 				s:SetPoint("CENTER", map, "TOPLEFT", way[2] * map:GetWidth(), -way[3] * map:GetHeight())
 				s:Show()
 			end
@@ -477,7 +479,8 @@ function A.Stars()
 			s.way = p
 			s:SetFrameLevel(parent:GetFrameLevel() + 9)
 			s:ClearAllPoints()
-			s:SetPoint("BOTTOM", map, "TOPLEFT", p[2] * map:GetWidth(), -p[3] * map:GetHeight() + 8)
+			s:SetWidth(18 * SM.PinScale()) s:SetHeight(18 * SM.PinScale())
+			s:SetPoint("BOTTOM", map, "TOPLEFT", p[2] * map:GetWidth(), -p[3] * map:GetHeight() + 8 * SM.PinScale())
 			s:Show()
 		end end
 	end

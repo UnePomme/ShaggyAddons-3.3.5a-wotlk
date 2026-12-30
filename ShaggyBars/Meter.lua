@@ -18,7 +18,7 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ExocetBlizzardMedium.ttf]]
+local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
 local BACKDROP = { bgFile = [[Interface\ChatFrame\ChatFrameBackground]], edgeFile = EDGE, edgeSize = 10,
 	insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 

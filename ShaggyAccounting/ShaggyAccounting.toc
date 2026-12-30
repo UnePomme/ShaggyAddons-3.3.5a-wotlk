@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyAccounting|cFF00FF00 v1.44|r
+## Title: ShaggyAccounting|cFF00FF00 v1.54|r
 ## Notes: Sales, purchases, where your gold comes from and goes, gold over time, CSV export. /sacc
 ## Author: Shaggy
-## Version: 1.44
+## Version: 1.54
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyAccountingDB
 

@@ -1,4 +1,4 @@
-# ShaggyMaps 1.76
+# ShaggyMaps 1.97
 
 What the map does not tell you. For World of Warcraft 3.3.5a.
 
@@ -54,6 +54,26 @@ The tooltip of a creature, a thing or an object says who in your party still nee
 
 They need ShaggyMaps too; of others on the same quest it says only that they are on it. It is told between the addons,
 out of sight. In the settings, on the "Quests" page: "My party in tooltips too" and "Tell my party how far my quests are".
+
+## Rare creatures
+
+A horn, the rare's name on the screen and a button that targets it, when a rare of the zone you are in is near.
+A rare is found in three ways: the game learns of it (this works before you can see it, but only the first time
+you ever meet that rare: after that the game goes on remembering it), its name plate is on the screen, or it is
+under your mouse or targeted. The places each rare can be are marked on the zone's map with a skull, each rare in a colour
+of its own; a key at the bottom left of the map names the zone's rares, each with a tick (unticked: no skulls and no
+alert for that one).
+
+- `/smaps rares` lists the rares of this zone; `/smaps rare test` shows an alert
+- The "Rares" button on the map (or `/smaps rare choose`, or "Choose..." in the settings) lists every rare under its zone (click
+  a zone to unfold it; "Hide all" puts every skull and alert away without losing your ticks; its tick is for all of its rares), each with a tick: unticked, a rare sounds no
+  alert and has no skull on the map
+- `/smaps rare add <name>` watches for a creature of your own; `/smaps rare remove <name>`
+- `/smaps rare never <name>` stops one rare from sounding; `/smaps rare allow <name>` brings it back
+- `/smaps rare again` lets a rare that sounded a moment ago sound again (the same one is quiet for five minutes)
+
+The button cannot appear during combat; it comes when combat ends. Works with the English game only (rares are
+matched to zones by name).
 
 ## The quest barker
 
@@ -136,6 +156,17 @@ The large and the small map each keep their own place and size.
 The open map also stays on the zone you are looking at: other addons can throw it back to where you stand, and that is
 undone at once.
 
+## Zooming the map
+
+The mouse wheel over the map brings it nearer, up to six times, towards where the mouse is; the window stays as large as it is. Hold
+the left button to pull the map about. The marks grow much less than the map, so that what lies close together comes apart.
+Another zone, or closing the map, brings the usual size back. (The blue areas of the game's own quest view are not shown while it is
+near.)
+
+## Zooming the minimap
+
+The mouse wheel over the minimap zooms it in and out (a tick in the settings, on "The map" page).
+
 ## Your group on the minimap
 
 Each member of your party or raid is a dot in the color of its class that moves smoothly (the game moves its own marks
@@ -144,7 +175,7 @@ with a small pointer to where you look.
 
 ## Settings
 
-`/smaps` (or the "Options" button on the world map) opens the window. Each kind of mark (nodes, quests, what your quests ask, dungeon
+`/smaps` (or the "Options" button on the world map) opens the window, with a page each for the map, nodes, NPCs, quests and rares. Each kind of mark (nodes, quests, what your quests ask, dungeon
 entrances, your group) has a size of its own there, from 50% to 200%.
 
 ## Commands

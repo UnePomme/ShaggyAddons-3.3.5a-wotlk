@@ -292,6 +292,8 @@ function K.Pane(parent, x, y, w, rows, H)
 					row.icon:Show()
 					at = at + H + 2
 				else row.icon:Hide() end
+				-- (measured at its full width: what was cut off before would be measured as cut, and shrink with every line scrolled)
+				row.right:SetWidth(0)
 				row.right:SetText(d[2] or "")
 				local r = d[2] and d[2] ~= "" and math.min(row.right:GetStringWidth() + 8, w * 0.62) or 0
 				row.right:SetWidth(math.max(1, r))
@@ -300,7 +302,7 @@ function K.Pane(parent, x, y, w, rows, H)
 				row.left:SetWidth(math.max(20, w - 18 - at - r))
 				row.left:SetText(d[1] or "")
 				if d.head then row.left:SetTextColor(1, 0.82, 0) else row.left:SetTextColor(1, 1, 1) end
-				if d.click then row.hl:SetAlpha(1) else row.hl:SetAlpha(0) end
+				if d.click then row.hl:SetAlpha(0.10) else row.hl:SetAlpha(0) end
 				row:Show()
 			else row:Hide() end
 		end

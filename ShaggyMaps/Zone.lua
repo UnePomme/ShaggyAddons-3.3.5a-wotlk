@@ -44,18 +44,18 @@ local info, coords, doorPins = nil, nil, {}
 
 local function Create()
 	if info or not rawget(_G, "WorldMapDetailFrame") then return end
-	local parent = rawget(_G, "WorldMapButton") or WorldMapDetailFrame
+	local parent = SM.Over()
 	info = CreateFrame("Frame", "ShaggyMapsZoneInfo", parent)
 	info:SetFrameLevel(parent:GetFrameLevel() + 8)
 	info:SetWidth(10) info:SetHeight(10)
-	info:SetPoint("TOP", WorldMapDetailFrame, "TOP", 0, 0)
+	info:SetPoint("TOP", parent, "TOP", 0, 0)
 	info.text = info:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 	local font, size = GameFontHighlightLarge:GetFont()
 	if font then info.text:SetFont(font, size or 16, "OUTLINE") end
 	local under = rawget(_G, "WorldMapFrameAreaDescription") or rawget(_G, "WorldMapFrameAreaLabel")
-	if under then info.text:SetPoint("TOP", under, "BOTTOM", 0, -6) else info.text:SetPoint("TOP", WorldMapDetailFrame, "TOP", 0, -70) end
+	if under then info.text:SetPoint("TOP", under, "BOTTOM", 0, -6) else info.text:SetPoint("TOP", parent, "TOP", 0, -70) end
 	coords = info:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	coords:SetPoint("BOTTOM", WorldMapDetailFrame, "BOTTOM", 0, 6)
+	coords:SetPoint("BOTTOM", parent, "BOTTOM", 0, 6)
 	local f, s = GameFontHighlightSmall:GetFont()
 	if f then coords:SetFont(f, (s or 10) + 2, "OUTLINE") end
 	local wait, last = 0, nil
@@ -77,14 +77,14 @@ local function Create()
 			local px, py = GetPlayerMapPosition("player")
 			local me = (px and (px > 0 or py > 0)) and ("You  %.1f, %.1f"):format(px * 100, py * 100) or nil
 			local mouse
-			if WorldMapDetailFrame:IsMouseOver() then
+			if parent:IsMouseOver() then
 				local x, y = GetCursorPosition()
 				local sc = WorldMapDetailFrame:GetEffectiveScale()
 				x = (x / sc - WorldMapDetailFrame:GetLeft()) / WorldMapDetailFrame:GetWidth()
 				y = (WorldMapDetailFrame:GetTop() - y / sc) / WorldMapDetailFrame:GetHeight()
 				if x >= 0 and x <= 1 and y >= 0 and y <= 1 then mouse = ("Mouse  %.1f, %.1f"):format(x * 100, y * 100) end
 			end
-			coords:SetText((me or "") .. ((me and mouse) and "      " or "") .. (mouse or ""))
+			coords:SetText((me or "") .. ((me and mouse) and "      " or "") .. (mouse or "") .. (SM.Zoom() > 1 and ("      Zoom  %d%%"):format(SM.Zoom() * 100 + 0.5) or ""))
 		else
 			coords:SetText("")
 		end
@@ -98,13 +98,22 @@ local function Doors()
 	local zone = SM.DB().doors and WorldMapDetailFrame:IsVisible() and SM.MapZone()
 	local parent = rawget(_G, "WorldMapButton") or WorldMapDetailFrame
 	local w, h = WorldMapDetailFrame:GetWidth(), WorldMapDetailFrame:GetHeight()
+	-- (dungeons with one way in between them stand side by side there, so that each can be clicked)
+	local many, so = {}, {}
+	for _, door in ipairs(zone and D.doors[zone] or {}) do
+		local at = door[2] .. ":" .. door[3]
+		if D.dungeons[door[1]] then many[at] = (many[at] or 0) + 1 end
+	end
 	for _, door in ipairs(zone and D.doors[zone] or {}) do
 		local d = D.dungeons[door[1]]
 		if d then
 			n = n + 1
+			local at = door[2] .. ":" .. door[3]
+			so[at] = (so[at] or 0) + 1
 			local p = doorPins[n]
 			if not p then
 				p = CreateFrame("Button", nil, parent)
+				p.shaggyPin = true
 				p.tex = p:CreateTexture(nil, "OVERLAY")
 				p.tex:SetAllPoints()
 				p.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -126,12 +135,12 @@ local function Doors()
 				doorPins[n] = p
 			end
 			p.map = door[1]
-			local wide = 18 * SM.Size("door")
+			local wide = 18 * SM.Size("door") * SM.PinScale()
 			p:SetWidth(wide) p:SetHeight(wide)
 			p.tex:SetTexture(DOOR_ICON[d[4] and true or false])
 			p:SetFrameLevel(parent:GetFrameLevel() + 7)
 			p:ClearAllPoints()
-			p:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", door[2] / 100 * w, -door[3] / 100 * h)
+			p:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", door[2] / 100 * w + (so[at] - (many[at] + 1) / 2) * wide, -door[3] / 100 * h)
 			p:Show()
 		end
 	end

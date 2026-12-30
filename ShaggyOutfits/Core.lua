@@ -171,14 +171,16 @@ local PART_SLOT = { HEAD = 1, SHOULDER = 3, BACK = 15, CHEST = 5, SHIRT = 4, TAB
 
 function SO.Pricing() return SO.DB().tmogPrice and true or false end
 
--- what you are wearing that shows, as a look: { HEAD = 51255, ... }. (The things themselves: the game does not tell an
--- addon which look the transmogrifier has put over one.) A helm or cloak you have hidden is left out, and what is
+-- what you are wearing that shows, as a look: { HEAD = 51255, ... }. (With the look the
+-- transmogrifier has put over a thing in its place, once its menu has been read: see the end of this file.) A helm or cloak you have hidden is left out, and what is
 -- carried in the ranged slot too, unless you are a hunter: it would take the weapons' place on the model.
 function SO.WornLook()
 	local out = {}
 	for part, slot in pairs(PART_SLOT) do
 		local link = GetInventoryItemLink("player", slot)
 		local id = link and tonumber(link:match("item:(%d+)"))
+		local over = SO.Over(slot)
+		if id and over then id = over ~= 1 and over or nil end       -- (1: hidden)
 		if part == "HEAD" and ShowingHelm and not ShowingHelm() then id = nil end
 		if part == "BACK" and ShowingCloak and not ShowingCloak() then id = nil end
 		if part == "RANGED" and select(2, UnitClass("player")) ~= "HUNTER" then id = nil end
@@ -188,12 +190,12 @@ function SO.WornLook()
 end
 
 -- the cost of one piece, in copper (nil: you wear nothing there, so there is nothing to give the look to; 0: it is the
--- very thing you are wearing there)
+-- very thing you are wearing there, or the look it has already)
 function SO.PartCost(part, id)
 	local slot = PART_SLOT[part]
 	local link = slot and GetInventoryItemLink("player", slot)
 	if not link then return nil end
-	if id and tonumber(link:match("item:(%d+)")) == id then return 0 end
+	if id and (tonumber(link:match("item:(%d+)")) == id or SO.Over(slot) == id) then return 0 end
 	local sell = select(11, GetItemInfo(link)) or 0
 	local c = SO.Ruleset().cost
 	return math.floor(math.max(c.least, sell) * c.times + 0.5) + c.more
@@ -416,3 +418,174 @@ SlashCmdList["SHAGGYOUTFITS"] = function(msg)
 		SO.Wear(msg)
 	end
 end
+
+-- ------------------------------------------------------------------------------------------------
+-- The looks the transmogrifier has put over your things. The game tells an addon only what you wear, never what is shown
+-- in its place. But the transmogrifier's own menu (AzerothCore's mod-transmog) says it: its first page has a picture of
+-- the look of each place, and "Manage sets" > "Save set" lists them all as items. So when its menu is opened, and a
+-- picture there is not one that is known already, those two pages are looked at and left again. Nothing is chosen that
+-- costs or saves anything. Kept for the character, by the thing the look is on: over[item] = the look's item, 1: hidden.
+-- ------------------------------------------------------------------------------------------------
+local HIDDEN = 1
+local ROWS = { 1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19 }      -- the places, in the order of the menu
+local function Overs() local c = SO.Char() if type(c.over) ~= "table" then c.over = {} end return c.over end
+local function WornID(slot)
+	local link = GetInventoryItemLink("player", slot)
+	return link and tonumber(link:match("item:(%d+)"))
+end
+-- the look over the thing in this place (nil: none that is known of; 1: hidden)
+function SO.Over(slot)
+	local id = WornID(slot)
+	return id and Overs()[id]
+end
+
+local function Picture(text) return text and text:match("^|T.-([^/\\:|]+):") end
+local function Same(a, b) return a and b and a:lower() == b:lower() end
+local function IconOf(id)
+	local path = GetItemIcon and GetItemIcon(id) or select(10, GetItemInfo(id))
+	return path and path:match("([^/\\]+)$")
+end
+local function Options()
+	local all, out = { GetGossipOptions() }, {}
+	for i = 1, #all, 2 do out[#out + 1] = all[i] end
+	return out
+end
+local function Find(rows, picture)
+	for i, text in ipairs(rows) do if Same(Picture(text), picture) then return i end end
+end
+
+local tried
+local step, seen, stepAt = nil, nil, 0       -- where in the menu we are; the pictures of the first page
+local place, chosen, chosenAt                -- the place picked in the menu; the look picked for it
+local function Go(rows, picture, nextStep)
+	local i = Find(rows, picture)
+	step = i and nextStep or nil
+	stepAt = GetTime()
+	if i then SelectGossipOption(i) end
+	return i
+end
+
+-- the first page: what is over each place, by its picture. True when there is one that is not known
+local function FirstPage(rows)
+	local from = Same(Picture(rows[1]), "INV_Misc_Book_11") and 1 or 0
+	local over, new = Overs(), false
+	seen = {}
+	for n, slot in ipairs(ROWS) do
+		local text, id = rows[from + n], WornID(slot)
+		if text and id then
+			local picture = Picture(text)
+			if text:lower():find("paperdoll", 1, true) then over[id] = nil
+			elseif Same(picture, "WoWUnknownItem01") then over[id] = HIDDEN
+			else
+				seen[#seen + 1] = { id = id, picture = picture }
+				local known = over[id]
+				if not known or known == HIDDEN or not Same(IconOf(known), picture) then over[id] = nil new = true end
+			end
+		end
+	end
+	SO.Char().overRead = true
+	return new
+end
+
+-- a menu full of pictures that is not read (another version of the transmogrifier's, say) is kept as it is, to see why
+local function Keep(page, rows)
+	local kept = { page = page, npc = UnitGUID("npc") and tonumber(UnitGUID("npc"):sub(-12, -7), 16) or nil }
+	for i, text in ipairs(rows) do kept[i] = text end
+	SO.DB().menu = kept
+end
+local function Gossip()
+	local rows = Options()
+	if step and GetTime() - stepAt > 4 then step = nil end
+	if step == "sets" then
+		if not Go(rows, "UI-GuildBankFrame-NewTab", "list") then
+			-- (that line is only there while a set more can be saved)
+			SO.Print("the transmogrifier's list of your looks can't be read while all its places for sets are taken. Delete one of the sets there, then open its menu again.")
+			Go(rows, "Ability_Spy", nil)
+		end
+		return
+	end
+	if step == "list" then
+		-- (in the order of the first page. The picture says which is which, should one have been left out)
+		local over, at, n = Overs(), 1, 0
+		for _, text in ipairs(rows) do
+			local id = tonumber(text:match("|Hitem:(%d+)"))
+			if id then
+				for k = at, #seen do
+					if Same(seen[k].picture, Picture(text)) then over[seen[k].id] = id at = k + 1 n = n + 1 break end
+				end
+			end
+		end
+		if n > 0 then SO.Print(("read the %d look%s that the transmogrifier has put over your gear. \"My gear\" and \"Save\" in the Looks window use them now."):format(n, n == 1 and "" or "s")) end
+		if n < #seen then
+			Keep("list", rows)
+			SO.Print(("%d of the looks over your gear could not be read from the transmogrifier's list."):format(#seen - n))
+		end
+		SO.Refresh()
+		Go(rows, "Ability_Spy", "back")
+		return
+	end
+	if step == "back" then Go(rows, "Ability_Spy", nil) return end
+	step = nil
+	-- (its first page: "remove all" and "update", and a line for every place)
+	if #rows < #ROWS or not Find(rows, "INV_Enchant_Disenchant") or not Find(rows, "UI-GearManager-Undo") or Find(rows, "Ability_Spy") then
+		local pictures = 0
+		for _, text in ipairs(rows) do if text:find("|T", 1, true) then pictures = pictures + 1 end end
+		if pictures >= 6 and not Find(rows, "Ability_Spy") then
+			Keep("first", rows)
+			SO.Print("this looks like a transmogrifier, but its menu is not one that can be read here, so the looks over your gear stay unknown.")
+		end
+		return
+	end
+	place = nil
+	if FirstPage(rows) then
+		-- (once for the same pictures: one that its list leaves out would be looked for each time)
+		local sign = ""
+		for _, s in ipairs(seen) do sign = sign .. s.id .. s.picture end
+		if sign ~= tried then tried = sign
+			if not Go(rows, "UI-RaidFrame-MainAssist", "sets") then
+				Keep("first", rows)
+				SO.Print("this transmogrifier has no \"Manage sets\", so the looks over your gear can't be read here. A look you pick in its menu from now on is noted.")
+			end
+		end
+	end
+	SO.Refresh()
+end
+
+-- a look picked in its menu, or in its shop window: known at once, when the server says that it is done
+if SelectGossipOption then
+	hooksecurefunc("SelectGossipOption", function(i, _, sure)
+		if step then return end
+		local rows = Options()
+		local text = rows[i]
+		if not text then return end
+		if not Find(rows, "Ability_Spy") and Find(rows, "UI-GearManager-Undo") then
+			local from = Same(Picture(rows[1]), "INV_Misc_Book_11") and 1 or 0
+			place = ROWS[i - from]
+		elseif place and sure then
+			chosen = tonumber(text:match("|Hitem:(%d+)")) or Same(Picture(text), "inv_misc_enggizmos_27") and HIDDEN or Same(Picture(text), "INV_Enchant_Disenchant") and 0 or nil
+			chosenAt = GetTime()
+		end
+	end)
+	hooksecurefunc("BuyMerchantItem", function(i)
+		if not place then return end
+		local link = GetMerchantItemLink(i)
+		chosen, chosenAt = link and tonumber(link:match("item:(%d+)")), GetTime()
+	end)
+end
+local menu = CreateFrame("Frame")
+menu:RegisterEvent("GOSSIP_SHOW")
+menu:RegisterEvent("GOSSIP_CLOSED")
+menu:RegisterEvent("MERCHANT_CLOSED")
+menu:RegisterEvent("UI_INFO_MESSAGE")
+menu:SetScript("OnEvent", function(_, event)
+	if event == "GOSSIP_SHOW" then Gossip()
+	elseif event == "UI_INFO_MESSAGE" then
+		if chosen and place and GetTime() - chosenAt < 3 then
+			local id = WornID(place)
+			if id then Overs()[id] = chosen ~= 0 and chosen or nil end
+			chosen = nil
+			SO.Refresh()
+		end
+	elseif event == "MERCHANT_CLOSED" then place = nil
+	elseif not (MerchantFrame and MerchantFrame:IsShown()) then step = nil end
+end)

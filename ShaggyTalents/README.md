@@ -1,4 +1,4 @@
-# ShaggyTalents 1.20
+# ShaggyTalents 1.29
 
 Your three talent trees side by side in one window, and builds you can plan ahead, keep, share and spend.
 For World of Warcraft 3.3.5a.

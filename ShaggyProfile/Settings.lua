@@ -17,12 +17,13 @@ M.DATA = {
 	ShaggyBagsDB = { "realms", "guilds" },
 	ShaggyBarsDB = { "plateNames", "plateCount" },
 	ShaggyBarsCharDB = { "savedButtons" },
-	ShaggyAnalyticsDB = { "stats", "send", "statsChar" },
+	ShaggyAnalyticsDB = { "stats", "send", "statsChar", "server", "perf", "timers", "runs", "listening", "roam", "where", "left", "no", "raidOn", "keepLog" },
 	ShaggyBuffsDB = {},
 	ShaggyBuffsCharDB = {},
 	ShaggyCalendarDB = { "realms", "notes" },
 	ShaggyDisenchantDB = { "importedFromAIO" },
 	ShaggyGamesDB = { "record", "computer" },
+	ShaggyGiveawaysDB = { "history", "now", "last", "waiting", "skip", "mine", "list", "form.prize", "form.question", "form.answers" },
 	ShaggyGuildDB = { "guilds" },
 	ShaggyHubDB = { "errors", "cursor.done", "perf" },
 	ShaggyJournalDB = { "alts", "altGone", "chars", "guilds" },
@@ -32,7 +33,8 @@ M.DATA = {
 	ShaggyMapsDB = { "today", "week", "ways", "follow", "flights" },
 	ShaggyMessengerDB = { "realms", "who" },
 	ShaggyOutfitsDB = {},
-	ShaggyOutfitsCharDB = {},
+	ShaggyOutfitsCharDB = { "over", "overRead" },
+	ShaggyRaidsDB = { "raid", "size", "boss" },
 	ShaggyRecipesDB = { "chars" },
 	ShaggyStatsDB = {},
 	ShaggyStatsCharDB = {},
@@ -46,6 +48,24 @@ M.DATA = {
 M.SAME = { ShaggyBuffsCharDB = true, ShaggyOutfitsCharDB = true, ShaggyTalentsCharDB = true }
 -- a part that is: on another character its own is kept
 M.OWN = { ShaggyBarsCharDB = { "healBinds" } }
+
+-- lists you have put together yourself. They are saved with a profile, but loading one never puts an older list in place
+-- of the one you have now: it only fills a list that is empty (on a new computer, say). What stands together in one pair
+-- of brackets belongs together, and goes by the first of them.
+M.MINE = {
+	ShaggyLootDB = { { "junk" }, { "keep" } },
+	ShaggyMacroDB = { { "macros", "nextId", "rotations", "log", "example", "exampleFirst", "clearLine", "allErrors" } },
+	ShaggyTalentsDB = { { "builds" } },
+	ShaggyOutfitsCharDB = { { "looks" } },
+	ShaggyAlertDB = { { "own" } },
+	ShaggyAuctionsDB = { { "auctions.ignore" }, { "auctions.items" } },
+	ShaggyDisenchantDB = { { "disenchant.skip" } },
+	ShaggyGamesDB = { { "ignored" } },
+	ShaggyJournalDB = { { "fav" }, { "marks" } },
+	ShaggyMapsDB = { { "qHide" }, { "rares.own" }, { "rares.ignore" } },
+	ShaggyRaidsDB = { { "notes" } },
+	ShaggyRecipesDB = { { "fav" } },
+}
 
 local function At(t, path)
 	for k in path:gmatch("[^%.]+") do
@@ -94,6 +114,12 @@ function M.PutTable(name, settings, sameCharacter)
 	local new = CopyBut(settings, {}, "")
 	if type(now) == "table" then
 		for _, path in ipairs(M.DATA[name]) do PutAt(new, path, At(now, path)) end
+		for _, group in ipairs(M.MINE[name] or {}) do
+			local list = At(now, group[1])
+			if type(list) == "table" and next(list) ~= nil then
+				for _, path in ipairs(group) do PutAt(new, path, At(now, path)) end
+			end
+		end
 		if not sameCharacter then
 			for _, path in ipairs(M.OWN[name] or {}) do PutAt(new, path, At(now, path)) end
 		end

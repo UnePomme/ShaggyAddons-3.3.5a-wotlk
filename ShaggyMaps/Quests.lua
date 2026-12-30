@@ -787,6 +787,7 @@ local function Pin(n, parent)
 	local p = pins[n]
 	if p then return p end
 	p = CreateFrame("Button", nil, parent)
+	p.shaggyPin = true
 	p:SetFrameLevel(parent:GetFrameLevel() + 5)
 	p.tex = p:CreateTexture(nil, "OVERLAY")
 	p.tex:SetAllPoints()
@@ -831,7 +832,7 @@ function Q.WorldPins()
 			if m.kind ~= "todo" or db.qTodo then
 				n = n + 1
 				local p = Pin(n, parent)
-				Dress(p, m, 18)
+				Dress(p, m, 18 * SM.PinScale())
 				p:SetFrameLevel(parent:GetFrameLevel() + (m.kind == "todo" and 5 or m.kind == "take" and 6 or 7))
 				p:ClearAllPoints()
 				p:SetPoint("CENTER", map, "TOPLEFT", m.x * w, -m.y * h)
@@ -919,6 +920,28 @@ function Q.Wanted(kind, n, fn)
 end
 
 local function Far(have, need) return (have >= need and "|cff40ff40" or "|cffffffff") .. have .. "/" .. need .. "|r" end
+-- The game writes the quests of some things and creatures into the tooltip itself ("Egg Hunt", " - Silithid Egg: 7/12"). What stands
+-- there already is not said again: the game's own line for this part of a quest, and whether it is the last of the tooltip
+local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function Bare(s) return (s:gsub("%s*:%s*%d+%s*/%s*%d+%s*$", "")) end
+local function Theirs(tip, title, text)
+	local name = tip:GetName()
+	if not name or not title or not text or text == "" then return end
+	local under
+	for i = 2, tip:NumLines() or 0 do
+		local line = rawget(_G, name .. "TextLeft" .. i)
+		local s = line and line:GetText()
+		if s then
+			s = Plain(s)
+			if s == title then under = true
+			elseif under then
+				local part = s:match("^%s*%-%s*(.-)%s*$")
+				if not part then under = nil
+				elseif Bare(part) == Bare(text) then return line, i == tip:NumLines() end
+			end
+		end
+	end
+end
 -- kind and n: what the tooltip is about, as in Q.wants. Yours first, then what only others in the party need (Share.lua)
 local function Say(tip, kind, n)
 	local db, P = SM.DB(), SM.P
@@ -936,6 +959,16 @@ local function Say(tip, kind, n)
 		local on = party and key and P.On(id, key) or {}
 		local mute = party and mine and P.Mute(id) or {}
 		local head = id .. "head"
+		local line, last = Theirs(tip, e and e.title, mine and mine.text)
+		if line then
+			if odds ~= "" then line:SetText(line:GetText() .. odds) end
+			if #on == 0 and #mute == 0 then return end
+			-- (the others who need it, under the game's line, or by the name of the thing when something stands between)
+			if not last then tip:AddLine("  " .. Bare(mine.text), 0.8, 0.8, 0.8) end
+			for _, o in ipairs(on) do tip:AddLine("    " .. P.Colored(o[1]) .. "  " .. Far(o[2], o[3]), 1, 1, 1) end
+			for _, name in ipairs(mute) do tip:AddLine("    " .. P.Colored(name) .. "  " .. GREY .. "on this quest|r", 1, 1, 1) end
+			return
+		end
 		if not shown[head] then shown[head] = true tip:AddLine(e and e.title or q and q.title or "?", 1, 0.82, 0) end
 		if #on == 0 and #mute == 0 then
 			tip:AddLine("  " .. (mine and mine.text or "") .. odds, 1, 1, 1)
