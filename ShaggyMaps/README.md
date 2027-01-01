@@ -1,10 +1,10 @@
-# ShaggyMaps 1.97
+# ShaggyMaps 1.110
 
 What the map does not tell you. For World of Warcraft 3.3.5a.
 
 ## Quests
 
-On the map and the minimap:
+On the map and the minimap (the **!** and **?** only on the map, unless "! and ? on the minimap" is ticked in the settings):
 
 - **!** a quest you can take. It goes by your level, race, class, professions, reputations, the quests you have done, and the
   holidays in the game's calendar. Blue: a daily. Darker: a trivial one, far below your level ("Show trivial quests" in
@@ -138,6 +138,8 @@ A click on a dungeon's mark on a zone's map does the same.
 ## What bosses drop
 
 Beside a dungeon's map, at the left, is its key: the bosses and places, with the numbers they have on the picture.
+On the game's own maps (Northrend) the bosses whose place is known have a number in the list and beside their
+place on the map, on the floor they are on.
 A click on a boss (in gold) shows what it drops and about how often. Where a dungeon has several difficulties
 (heroic; 10 and 25 players) there is a button for each. The mouse over an item shows it; Shift-click puts it in
 chat, Ctrl-click tries it on.
@@ -162,6 +164,14 @@ The mouse wheel over the map brings it nearer, up to six times, towards where th
 the left button to pull the map about. The marks grow much less than the map, so that what lies close together comes apart.
 Another zone, or closing the map, brings the usual size back. (The blue areas of the game's own quest view are not shown while it is
 near.)
+
+## The tracking menu
+
+The minimap's tracking menu looks as the game's does, but any number of its lines can be ticked. Repairs, innkeepers,
+flight masters, trainers, auctioneers, bankers and mailboxes are ShaggyMaps' own marks (from the places it knows), so
+they can all be on at once. What only the game can find (Find Minerals and the like, food, ammunition, reagents,
+battlemasters) still shares the game's one place: one of those at a time. Under the list: herbs, ore, pools, gas
+clouds, stable masters and spirit healers.
 
 ## Zooming the minimap
 

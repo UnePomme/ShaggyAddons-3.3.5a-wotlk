@@ -1,4 +1,4 @@
-# ShaggyGames 1.22
+# ShaggyGames 1.25
 
 Games to play inside World of Warcraft 3.3.5a, against other players who have ShaggyGames or against the computer.
 
@@ -10,7 +10,8 @@ The left side lists everyone found who has ShaggyGames:
 
 - your guild, your group and the friends on your friends list, with no setup;
 - with **Across the realm** ticked (it is to begin with), anyone else on the realm who ticked it too. For this the addon joins a chat
-  channel called `ShaggyGames`; nothing of it shows in your chat windows.
+  channel called `ShaggyAddons`, which the Shaggy addons share so that together they take one of your ten channels;
+  nothing of it shows in your chat windows.
 
 Click a player and press **Invite** (or double-click the name). They get a question with Accept and Decline.
 `/sgames invite Name` does the same.

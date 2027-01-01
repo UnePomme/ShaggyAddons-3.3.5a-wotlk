@@ -15,4 +15,4 @@
 - The chat gem (`media/GemRing.tga`: the medallion and the stone) was drawn by Shaggy for this addon.
   A gem to click in a chat window is Diablo II's idea (Blizzard Entertainment); none of that game's artwork is
   used.
-- The font `ShaggyReliquary.ttf` was drawn by Shaggy for these addons.
+- The font `ReliquaryWorn.ttf` was drawn by Shaggy for these addons.

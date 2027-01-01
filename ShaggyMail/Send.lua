@@ -42,10 +42,21 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- names: your characters, the people you mailed last, friends and guild
 -- ------------------------------------------------------------------------------------------------
+-- (All of them, of either side: whether a letter may go to the other side is the server's to say. Every character
+-- that has been logged in with ShaggyMail is known; those ShaggyBags has seen are added, if it is there.)
 local function Alts()
-	local out, me, myFaction = {}, UnitName("player"), UnitFactionGroup("player")
-	for name, faction in pairs(SM.Book().alts) do
-		if name ~= me and (faction == myFaction or faction == "?") then out[#out + 1] = name end
+	local out, me, seen = {}, UnitName("player"), {}
+	for name in pairs(SM.Book().alts) do
+		if name ~= me then seen[name] = true out[#out + 1] = name end
+	end
+	local bags = rawget(_G, "ShaggyBagsDB")
+	local theirs = type(bags) == "table" and type(bags.realms) == "table" and bags.realms[GetRealmName() or "?"]
+	if type(theirs) == "table" then
+		for name, c in pairs(theirs) do
+			if type(name) == "string" and type(c) == "table" and type(c.bags) == "table" and name ~= me and not seen[name] then
+				seen[name] = true out[#out + 1] = name
+			end
+		end
 	end
 	table.sort(out)
 	return out
@@ -75,7 +86,7 @@ local function Guild()
 		return a[1] < b[1]
 	end)
 	local names = {}
-	for i = 1, math.min(#out, 30) do names[i] = out[i][1] end
+	for i = 1, #out do names[i] = out[i][1] end
 	return names
 end
 
@@ -88,9 +99,13 @@ local function Remember(name)
 	for i = #recent, 16, -1 do tremove(recent, i) end
 end
 
--- the list under the book button
+-- The list under the book button: four columns, each showing MOST names at a time. A longer one is moved with the mouse
+-- wheel over it, or with the line at its foot.
 local list, rows = nil, {}
-local ROW = 18
+local ROW, MOST = 18, 12
+local first = {}                     -- [column] = the first name shown
+local spans = {}                     -- [column] = { left, right }: which column the mouse is over
+local data
 
 local function Pick(name)
 	SendMailNameEditBox:SetText(name)
@@ -98,21 +113,39 @@ local function Pick(name)
 	list:Hide()
 end
 
-local function FillList()
-	local cols = {
-		{ "Your characters", Alts() },
-		{ "Mailed lately", SM.Book().recent },
-		{ "Friends", Friends() },
-		{ "Guild", Guild() },
-	}
+local FillList
+local function Move(col, by)
+	local names = data and data[col] and data[col][2]
+	if not names then return end
+	local to = math.max(1, math.min((first[col] or 1) + by, math.max(1, #names - MOST + 1)))
+	if to ~= (first[col] or 1) then first[col] = to FillList(true) end
+end
+
+function FillList(keep)
+	if not keep or not data then
+		data = {
+			{ "Your characters", Alts() },
+			{ "Mailed lately", SM.Book().recent },
+			{ "Friends", Friends() },
+			{ "Guild", Guild() },
+		}
+		wipe(first)
+	end
 	local n = 0
 	local ranges = {}
-	for _, col in ipairs(cols) do
+	for c, col in ipairs(data) do
+		local names = col[2]
+		local from0 = math.max(1, math.min(first[c] or 1, math.max(1, #names - MOST + 1)))
+		first[c] = from0
 		local entries = {}
-		entries[1] = { header = col[1] }
-		if #col[2] == 0 then entries[2] = { none = true } end
-		for _, name in ipairs(col[2]) do entries[#entries + 1] = { name = name, recent = col[1] == "Mailed lately" } end
-		if col[1] == "Mailed lately" and #col[2] > 0 then entries[#entries + 1] = { clear = true } end
+		entries[1] = { header = col[1] .. (#names > MOST and ("  |cff808080" .. #names .. "|r") or "") }
+		if #names == 0 then entries[2] = { none = true } end
+		for k = from0, math.min(#names, from0 + MOST - 1) do entries[#entries + 1] = { name = names[k], recent = col[1] == "Mailed lately" } end
+		if #names > MOST then
+			local above, below = from0 - 1, #names - (from0 + MOST - 1)
+			entries[#entries + 1] = { more = true, col = c, above = above, below = below }
+		end
+		if col[1] == "Mailed lately" and #names > 0 then entries[#entries + 1] = { clear = true } end
 		local from = n + 1
 		for _, e in ipairs(entries) do
 			n = n + 1
@@ -133,6 +166,11 @@ local function FillList()
 			elseif e.none then
 				r.fs:SetText("|cff808080(none)|r")
 				r.btn:EnableMouse(false)
+			elseif e.more then
+				-- (left click: further down; right click: back up. The wheel does the same, a few names at a time)
+				r.fs:SetText(("|cff808080%s%s|r"):format(e.above > 0 and (e.above .. " above") or "", e.below > 0 and ((e.above > 0 and ", " or "") .. e.below .. " more") or ""))
+				r.btn:EnableMouse(true)
+				r.btn:SetScript("OnClick", function(_, mouse) Move(e.col, (mouse == "RightButton" or e.below == 0) and -MOST or MOST) end)
 			elseif e.clear then
 				r.fs:SetText("|cff808080Clear this list|r")
 				r.btn:EnableMouse(true)
@@ -158,9 +196,11 @@ local function FillList()
 	-- the Shaggy look first (it changes the font), then laid out in columns
 	if ShaggySkin and ShaggySkin.Dress then ShaggySkin.Dress(list) end
 	local x, tallest = 8, 0
-	for _, rg in ipairs(ranges) do
-		local w, y = 110, -8
+	for c, rg in ipairs(ranges) do
+		-- (as wide as its longest name of all, so that it does not change its width as it is moved)
+		local w, y = math.max(110, data[c].wide or 0), -8
 		for k = rg[1], rg[2] do w = math.max(w, (rows[k].fs:GetStringWidth() or 0) + 10) end
+		data[c].wide = w
 		for k = rg[1], rg[2] do
 			local b = rows[k].btn
 			b:ClearAllPoints()
@@ -168,6 +208,7 @@ local function FillList()
 			b:SetWidth(w)
 			y = y - ROW
 		end
+		spans[c] = { x, x + w + 8 }
 		x = x + w + 8
 		tallest = math.max(tallest, -y)
 	end
@@ -184,7 +225,7 @@ local function MakeBook()
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Address book")
-		GameTooltip:AddLine("Your characters, the people you mailed lately, friends and guild. Right-click a recent name to drop it.", 1, 1, 1, true)
+		GameTooltip:AddLine("Your characters, the people you mailed lately, friends and guild. A long list moves with the mouse wheel. Right-click a recent name to drop it.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -195,6 +236,13 @@ local function MakeBook()
 	list:SetBackdropColor(0, 0, 0, 0.95)
 	list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
 	list:EnableMouse(true)
+	list:EnableMouseWheel(true)
+	list:SetScript("OnMouseWheel", function(self, d)
+		local x = GetCursorPosition() / self:GetEffectiveScale() - (self:GetLeft() or 0)
+		for c, span in pairs(spans) do
+			if x >= span[1] and x < span[2] then Move(c, d > 0 and -3 or 3) return end
+		end
+	end)
 	list:Hide()
 	if ShaggySkin and ShaggySkin.Menu then ShaggySkin.Menu(list) end
 	b:SetScript("OnClick", function()

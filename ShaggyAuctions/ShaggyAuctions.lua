@@ -184,14 +184,14 @@ local function ReadList()
 	local rows, missing = {}, 0
 	local n, total = GetNumAuctionItems("list")
 	for i = 1, n do
-		local name, _, count, _, _, _, minBid, _, buyout, bid, _, owner = GetAuctionItemInfo("list", i)
+		local name, _, count, _, _, level, minBid, _, buyout, bid, _, owner = GetAuctionItemInfo("list", i)
 		local link = GetAuctionItemLink("list", i)
 		if not name or not link then missing = missing + 1 end
 		if name then
 			count = count or 1
 			if owner then SellerSeen(name, count, buyout, owner) else owner = sellerOf[SellerKey(name, count, buyout)] end
 			tinsert(rows, { index = i, name = name, link = link, count = count, minBid = minBid or 0, buyout = buyout or 0,
-				bid = bid or 0, owner = owner, unit = (buyout or 0) > 0 and buyout / count or nil })
+				bid = bid or 0, owner = owner, unit = (buyout or 0) > 0 and buyout / count or nil, level = level })
 		end
 	end
 	local noOwner = 0
@@ -415,8 +415,9 @@ local function FinishScan(byID)
 	for id, list in pairs(byID) do
 		local market, minBuy, qty = MarketOf(list)
 		if market then
-			local old, _, _, last = ShaggyPrices.Get(id)
-			if old and last and now - last < 14 * 86400 and last < now - 600 then
+			-- (only with your own faction's older price: one borrowed from the other faction is not mixed in)
+			local old, _, _, last, from = ShaggyPrices.Get(id)
+			if old and last and not from and now - last < 14 * 86400 and last < now - 600 then
 				market = floor(old * 0.4 + market * 0.6 + 0.5)
 			end
 			ShaggyPrices.Set(id, market, floor(minBuy + 0.5), qty, now)
@@ -1496,6 +1497,15 @@ local function SellerMatch(f, owner)
 	return owner:find(f.seller, 1, true) ~= nil
 end
 
+-- the required level, looked at here as well: the server only keeps to the highest level when a lowest one above 0 is
+-- given with it ("0 - 20" came back with everything), so what it sends is gone through again. 0 or nothing: no limit
+local function LevelFits(f, level)
+	level = level or 0
+	if f.minLevel and f.minLevel > 0 and level < f.minLevel then return false end
+	if f.maxLevel and f.maxLevel > 0 and level > f.maxLevel then return false end
+	return true
+end
+
 local function FiltersOn(f)
 	return f.class > 0 or f.minLevel or f.maxLevel or f.quality > 0 or f.usable or f.seller
 end
@@ -1657,7 +1667,7 @@ local function StartSearch(kind, exact, useFilters, scanned)
 		Q.Add({ name = query, exact = exact, f = f, maxPages = 100000, onPage = function(rows, pg, total)
 			for _, r in ipairs(rows) do
 				-- your own auctions are listed too (marked "You"); they are left out of the lowest price below
-				if r.unit and SellerMatch(f, r.owner) and (not nameWild or r.name:lower():match(nameWild)) then
+				if r.unit and SellerMatch(f, r.owner) and LevelFits(f, r.level) and (not nameWild or r.name:lower():match(nameWild)) then
 					r.mine = r.owner == me
 					local m = Market(ItemID(r.link))
 					if not maxPct or not m or r.unit <= m * maxPct / 100 then

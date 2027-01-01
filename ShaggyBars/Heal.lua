@@ -33,7 +33,9 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f end)
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]     -- the art of the Diablo target bar
 
@@ -453,14 +455,16 @@ local function UpdatePower(b)
 end
 
 -- V: it is the vehicle's life, not theirs. It stands at the left end of the name's line, across from the cure square
--- (in the plain box, where the name starts at the left, the name makes room for it)
-local function ShowV(b, on)
-	on = on and true or false
-	if b.vShown == on then return end
-	b.vShown = on
-	if on then b.vmark:Show() else b.vmark:Hide() end
+-- (in the plain box, where the name starts at the left, the name makes room for it).
+-- Zzz, in the same place and the same blue, on your own frame: you are resting (in an inn or a city, where rested
+-- experience builds up). The game says so only of yourself. In a vehicle the V goes first.
+local function ShowV(b, on, text)
+	text = on and (text or "V") or false
+	if b.vShown == text then return end
+	b.vShown = text
+	if text then b.vmark:SetText(text) b.vmark:Show() else b.vmark:Hide() end
 	if b.nameWide then
-		local room = on and b.vRoom or 0
+		local room = text and (text == "V" and b.vRoom or floor((b.vmark:GetStringWidth() or 18) + 0.5) + 3) or 0
 		b.name:SetPoint("TOPLEFT", 6 + room, -5)
 		b.name:SetWidth(b.nameWide - room)
 	end
@@ -473,7 +477,9 @@ local function UpdateName(b)
 	local swap = b.live and b.live ~= u
 	local name = UnitName(swap and b.isPet and b.live or u) or "?"
 	b.name:SetText(name)
-	ShowV(b, swap and not b.isPet)
+	local v = swap and not b.isPet
+	local rest = not v and not b.isPet and IsResting and IsResting() and UnitIsUnit(u, "player")
+	ShowV(b, v or rest, rest and "Zzz" or nil)
 	if swap and b.isPet then b.name:SetTextColor(ClassColor(b.live))
 	elseif b.isPet then b.name:SetTextColor(0.75, 0.75, 0.7) else b.name:SetTextColor(ClassColor(u)) end
 end
@@ -773,7 +779,7 @@ local function Style(b)
 	b.nameWide, b.vRoom = w - 12, floor(size * NAME + 0.5) + 2
 	local v = b.vShown
 	b.vShown = nil
-	ShowV(b, v)
+	ShowV(b, v, v or nil)
 	b.info:ClearAllPoints()
 	b.info:SetPoint("BOTTOMRIGHT", b.hp, "BOTTOMRIGHT", -3, 2)
 	local is = c.iconSize or 14
@@ -1250,6 +1256,9 @@ ev:SetScript("OnEvent", function(self, event, a1, a2, a3, a4, ...)
 		local b = FrameOf(a1) if b and b:IsShown() then UpdateThreat(b) end
 	elseif event == "UNIT_NAME_UPDATE" then
 		local b = byUnit[a1] if b and b:IsShown() then UpdateName(b) end
+	elseif event == "PLAYER_UPDATE_RESTING" then
+		-- (into an inn or a city, or out of one: the Zzz on your own frame)
+		for _, b in ipairs(buttons) do if b:IsShown() and not b.fake then UpdateName(b) end end
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		for _, b in ipairs(buttons) do if b:IsShown() or b.isTarget then UpdateTarget(b) end end
 	elseif event == "UNIT_SPELLCAST_SENT" then
@@ -1294,7 +1303,7 @@ end)
 
 local EVENTS = { "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "UNIT_PET", "PLAYER_ENTERING_WORLD", "PARTY_MEMBER_ENABLE",
 	"PARTY_MEMBER_DISABLE", "PLAYER_TARGET_CHANGED", "UNIT_AURA", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_NAME_UPDATE",
-	"UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "COMBAT_LOG_EVENT_UNFILTERED",
+	"PLAYER_UPDATE_RESTING", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED", "COMBAT_LOG_EVENT_UNFILTERED",
 	"ACTIVE_TALENT_GROUP_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_REGEN_DISABLED" }
 local function Listen(on)
 	local lists = { EVENTS }
@@ -1312,11 +1321,13 @@ end
 
 -- life and power: the game's own word that they changed comes late, and not for each change. So they are looked at 30 times
 -- a second as well, and only what is different is drawn again
-local quick = 0
+local quick, quickGap = 0, 0
 local function Quick()
 	local power = bar.cfg.power
+	local n = 0
 	for _, b in ipairs(buttons) do
 		if b:IsShown() and not b.fake and UnitExists(b.unit) then
+			n = n + 1
 			local u = b.live and UnitExists(b.live) and b.live or b.unit
 			local hp, most, gone = UnitHealth(u), UnitHealthMax(u), (UnitIsDeadOrGhost(u) or not UnitIsConnected(b.isPet and u or b.unit)) and true or false
 			if hp ~= b.sawHP or most ~= b.sawMax or gone ~= b.sawGone then
@@ -1333,15 +1344,18 @@ local function Quick()
 			end
 		end
 	end
+	return n
 end
 
 -- range, and healing on its way: looked at ten times a second
 local tick = 0
 ev:SetScript("OnUpdate", function(self, e)
+	-- life and power: read in every frame for a party, so that a bar moves the moment the game knows; sixty times a
+	-- second for a raid (forty frames in every frame would cost more than it shows)
 	quick = quick + e
-	if quick >= 0.033 then
+	if quick >= quickGap then
 		quick = 0
-		if bar and bar.cfg.enabled ~= false then Quick() end
+		if bar and bar.cfg.enabled ~= false then quickGap = Quick() > 10 and 0.016 or 0 end
 	end
 	tick = tick + e
 	if tick < 0.1 then return end

@@ -1,4 +1,4 @@
-# ShaggyAnalytics 1.33
+# ShaggyAnalytics 1.49
 
 Shows how you use the Shaggy addons, for World of Warcraft 3.3.5a (Wrath of the Lich King). `/sanalytics` or `/san` opens it.
 
@@ -85,8 +85,8 @@ of you are online on the same realm and side. Each of your characters sends only
 
 How it works, so you can judge for yourself (the code is in `Share.lua`):
 
-- While it is ticked you sit in a chat channel named `ShaggyData`. Nothing is said in it, and it does not show in your chat. It
-  takes one of your ten channels.
+- While it is ticked you sit in a chat channel named `ShaggyAddons`, which the Shaggy addons share (ShaggyGames uses it
+  to find players). This addon says nothing in it, and it does not show in your chat. Together they take one of your ten channels.
 - Anybody could join that channel and see that you are there. Someone who wrote an addon for it could ask yours for
   the same numbers, which is why nothing private is in them.
 - The numbers go by addon whispers, so the name of the character you are on is seen, as with any whisper.

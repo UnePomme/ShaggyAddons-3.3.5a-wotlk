@@ -7,4 +7,4 @@
   **DiabolicUI** by **Lars Norberg** (Goldpaw), used unchanged under the MIT License (see
   `skin/LICENSE-DiabolicUI.txt`).
 - `media/CountShade.tga` (the soft shade behind a stack's number) was drawn by Shaggy for this addon.
-- The font `ShaggyReliquary.ttf` was drawn by Shaggy for these addons.
+- The font `ReliquaryWorn.ttf` was drawn by Shaggy for these addons.

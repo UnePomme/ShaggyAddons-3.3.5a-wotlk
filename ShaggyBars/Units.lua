@@ -11,7 +11,9 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f end)
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]
 
 -- over the middle of the screen beside the target bar; the pet above the health orb
@@ -153,9 +155,12 @@ local function Make(spec)
 	-- looked at a few times a second while it is there (a target's target sends no word of its own when it changes)
 	b.wait = 0
 	b:SetScript("OnUpdate", function(self, e)
+		-- (life and power: read in every frame, and drawn again the moment a number is another)
+		local unit = f.unit
+		local hp, pw = UnitHealth(unit), UnitPower(unit)
 		self.wait = self.wait + e
-		if self.wait < 0.15 then return end
-		self.wait = 0
+		if hp == self.sawHP and pw == self.sawPW and self.wait < 0.15 then return end
+		self.sawHP, self.sawPW, self.wait = hp, pw, 0
 		Update(f)
 	end)
 	b:SetScript("OnShow", function() b.shown = nil Update(f) end)

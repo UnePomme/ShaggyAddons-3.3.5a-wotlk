@@ -1,4 +1,4 @@
-# ShaggyTooltips 1.73
+# ShaggyTooltips 1.78
 
 Market value, disenchant value (with the materials) and sell price on item tooltips. Minimum buyout and, with
 ShaggyAccounting installed, what you have sold can be switched on too. Options with `/stt`.
@@ -26,7 +26,8 @@ Point at a creature. All of it is always shown, in combat too; only the drops wa
 
 - Max health and max mana (max health for players too)
 - Killed: how often you or your group killed it, for each character
-- Kills to level, and the experience each gives (not at the highest level)
+- Kills to level, and the experience each gives, on corpses too (not at the highest level). Your rested experience,
+  your heirlooms and your character's experience rate are counted in; the rate is read off your own kills
 - Damage and DPS: what it hits for, before your armor, how often, and what that makes a second
 - Low health: what it does when it is nearly dead (runs away, calls for help, casts something), and when
 - Gold per kill: its coins, on average

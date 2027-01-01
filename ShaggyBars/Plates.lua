@@ -25,13 +25,15 @@ local floor, max, min = math.floor, math.max, math.min
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
 -- names (on the plates and the game's floating ones): the Shaggy addons' own cut of the font, with big capitals
 -- and smaller capitals for the small letters, so a name's capital letters stand out
-local NAME_FONT = [[Interface\AddOns\ShaggyBars\skin\ShaggyReliquary.ttf]]
+local NAME_FONT = [[Interface\AddOns\ShaggyBars\skin\ReliquaryWorn.ttf]]
 -- The game's floating names have no size to set, only a font. So for them there is a second copy of that font
 -- whose letters are drawn a fifth bigger (the same shapes, a smaller em), which is the only way to make them bigger.
-local FLOAT_FONT = [[Interface\AddOns\ShaggyBars\skin\ShaggyReliquary.ttf]]
+local FLOAT_FONT = [[Interface\AddOns\ShaggyBars\skin\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f NAME_FONT = f FLOAT_FONT = f end)
 local TARGET = MEDIA .. [[textures\DiabolicUI_Target_305x15_]]
 local WHITE = [[Interface\Buttons\WHITE8X8]]
 local PLATE_ART = [[Interface\Tooltips\Nameplate-Border]]
@@ -319,6 +321,26 @@ local function IsTarget(p)
 	return not p.wake or p.o.name:GetText() == UnitName("target")
 end
 
+-- Which creature a plate stands for is known only for your target and for what the mouse is on. Creatures often share
+-- a name, and for a moment after you take a target the plates beside it are still at full strength as well: so a plate
+-- is taken for the target only when it is the only one that could be, and not in the first moment. And a creature
+-- has one plate: when a plate is found to be it, no other plate keeps it (and its debuffs).
+local targetPlate, targetAt = nil, 0
+local function Claim(p, guid)
+	if not guid then return end
+	for _, other in pairs(plates) do
+		if other ~= p and other.guid == guid and not other.fake then other.guid = nil end
+	end
+	p.guid = guid
+end
+local function OnlyTarget(p)
+	if GetTime() - targetAt < 0.25 then return false end
+	for f, other in pairs(plates) do
+		if other ~= p and not other.fake and f:IsShown() and IsTarget(other) then return false end
+	end
+	return true
+end
+
 -- Threat. Which way round the colours go: as a tank, or as anyone else.
 local FURY, FROST = GetSpellInfo(25780), GetSpellInfo(48263)
 local playerClass = select(2, UnitClass("player"))
@@ -565,8 +587,13 @@ local function Refresh(p)
 	-- your target (the only plate at full strength while you have one), and what the mouse is on
 	local target = isTarget
 	local over = o.highlight:IsShown()
-	if target and text == UnitName("target") then p.guid = UnitGUID("target")
-	elseif over and UnitExists("mouseover") and text == UnitName("mouseover") then p.guid = UnitGUID("mouseover") end
+	if target and not p.fake and text == UnitName("target") then
+		local guid = UnitGUID("target")
+		if (targetPlate ~= p or p.guid ~= guid) and OnlyTarget(p) then Claim(p, guid) targetPlate = p end
+	elseif over and UnitExists("mouseover") and text == UnitName("mouseover") then
+		local guid = UnitGUID("mouseover")
+		if p.guid ~= guid then Claim(p, guid) end
+	end
 	if p.fake then p.guid = p.fake.guid end
 	if (target or over) and not bare then p.high:Show() else p.high:Hide() end
 	local scale = min(1.3, ((target and c.big) and 1.15 or 1) * grow)
@@ -606,7 +633,9 @@ end
 -- the game's own art: out of sight (still there to be read), and put back when the plates are switched off
 local function HideOwn(p)
 	local o = p.o
-	for _, t in ipairs({ o.threat, o.border, o.castBorder, o.shield, o.spell, o.highlight, o.boss, o.elite }) do t:SetTexCoord(0, 0, 0, 0) end
+	-- (unseen as well: with nothing of its picture left, the game's spell icon would still be a dark square while a
+	-- spell is cast)
+	for _, t in ipairs({ o.threat, o.border, o.castBorder, o.shield, o.spell, o.highlight, o.boss, o.elite }) do t:SetTexCoord(0, 0, 0, 0) t:SetAlpha(0) end
 	o.name:SetAlpha(0) o.level:SetAlpha(0)
 	o.name:Hide() o.level:Hide()
 	o.hb:SetAlpha(0) o.cb:SetAlpha(0)
@@ -620,7 +649,7 @@ local function HideOwn(p)
 end
 local function ShowOwn(p)
 	local o = p.o
-	for t, tc in pairs(p.coords) do t:SetTexCoord(unpack(tc)) end
+	for t, tc in pairs(p.coords) do t:SetTexCoord(unpack(tc)) t:SetAlpha(1) end
 	o.name:SetAlpha(1) o.level:SetAlpha(1)
 	o.name:Show() o.level:Show()
 	o.hb:SetAlpha(1) o.cb:SetAlpha(1)
@@ -717,8 +746,12 @@ local function Make(f, given)
 		p.text, p.guid, p.wrote, p.faded, p.wake = nil, nil, nil, nil, nil
 		if on then HideOwn(p) Refresh(p) end
 	end)
-	f:HookScript("OnHide", function() p.guid = nil end)
+	f:HookScript("OnHide", function() p.guid = nil if targetPlate == p then targetPlate = nil end end)
 	o.hb:HookScript("OnValueChanged", function() if on then Refresh(p) end end)
+	-- the cast bar: it moves with the game's own, in every frame, and is there (and gone) the moment that one is
+	o.cb:HookScript("OnValueChanged", function(_, v) if on and p.cast:IsShown() then p.cast:SetValue(v) end end)
+	o.cb:HookScript("OnShow", function() if on then Refresh(p) end end)
+	o.cb:HookScript("OnHide", function() if on then p.cast:Hide() end end)
 	plates[f] = p
 	return p
 end
@@ -861,7 +894,7 @@ function SB.PlatesTesting() return testing and true or false end
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(self, event, a1, ...)
 	if event == "COMBAT_LOG_EVENT_UNFILTERED" then Log(a1, ...)
-	elseif event == "PLAYER_TARGET_CHANGED" then Look("target")
+	elseif event == "PLAYER_TARGET_CHANGED" then targetPlate, targetAt = nil, GetTime() Look("target")
 	elseif event == "UPDATE_MOUSEOVER_UNIT" then Look("mouseover")
 	elseif event == "PLAYER_FOCUS_CHANGED" then Look("focus")
 	elseif event == "UNIT_AURA" then if a1 == "target" or a1 == "focus" then Look(a1) end

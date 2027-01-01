@@ -115,9 +115,10 @@ end
 -- ------------------------------------------------------------------------------------------------
 local Update, RowMenu
 
+-- (your own talents with points put in that are not learned yet: those are kept in "plan" as well, until Save)
 local function Shown()
 	if view.kind == "build" then return plan end
-	return ST.Actual(view.group)
+	return plan or ST.Actual(view.group)
 end
 
 local function Select(kind, what)
@@ -136,7 +137,18 @@ local function Keep()
 	if view.kind == "build" and view.build and plan then view.build.code = ST.Encode(plan) end
 end
 
-local function Editable() return view.kind == "build" and not ST.Applying() end
+-- Your own talents, in the spec you are in: points are put in first and learned together with Save, so a slip of the
+-- mouse costs nothing.
+local function Drafting()
+	if view.kind ~= "actual" then return false end
+	local active = GetActiveTalentGroup and GetActiveTalentGroup() or 1
+	return (view.group or active) == active
+end
+local function Pending()
+	if view.kind ~= "actual" or not plan then return 0 end
+	return ST.Total(plan) - ST.Total(ST.Actual())
+end
+local function Editable() return (view.kind == "build" or Drafting()) and not ST.Applying() end
 
 local WHY = {
 	full = "That talent is full.", points = "A level 80 has no more points than that.",
@@ -147,12 +159,20 @@ local WHY = {
 
 local function Add(tab, i, all)
 	if not Editable() then return end
+	-- (your own talents: on top of what you have, and no more than your free points)
+	local cap
+	if view.kind == "actual" then
+		local have = ST.Actual()
+		cap = ST.Total(have) + ST.Free()
+		plan = plan or have
+	end
 	local did = false
 	repeat
-		local ok, why, other = ST.CanAdd(plan, tab, i)
+		local ok, why, other = ST.CanAdd(plan, tab, i, cap)
 		if not ok then
 			if not did then
 				local msg = WHY[why] or "That point cannot go there."
+				if why == "points" and cap then msg = "You have no more free talent points." end
 				if why == "needs" and other then msg = ST.Trees()[tab].talents[other].name .. " has to be full first." end
 				Say(msg)
 			end
@@ -166,8 +186,15 @@ end
 
 local function Remove(tab, i, all)
 	if not Editable() then return end
+	-- (your own talents: only a point that is not learned yet comes back)
+	local have = view.kind == "actual" and ST.Actual()
+	if have and not plan then Say("A talent you have learned stays. Only points you have just put in can be taken back.") return end
 	local did = false
 	repeat
+		if have and (plan[tab][i] or 0) <= (have[tab][i] or 0) then
+			if not did then Say("A talent you have learned stays. Only points you have just put in can be taken back.") end
+			break
+		end
 		local ok, why, other = ST.CanRemove(plan, tab, i)
 		if not ok then
 			if not did then
@@ -182,6 +209,7 @@ local function Remove(tab, i, all)
 		plan[tab][i] = v > 0 and v or nil
 		did = true
 	until not all
+	if have and Pending() <= 0 then plan = nil end
 	if did then Keep() Update() end
 end
 
@@ -203,6 +231,11 @@ local function CellTip(self)
 		if Editable() then
 			GameTooltip:AddLine("Click: a point. Right-click: take one back. With Shift: as many as go.", 0.6, 0.6, 0.6, true)
 		end
+	elseif Drafting() then
+		local more = plan and (plan[tab][i] or 0) - (ST.Actual()[tab][i] or 0) or 0
+		GameTooltip:AddLine(" ")
+		if more > 0 then GameTooltip:AddLine(("Put in, not learned yet: %d"):format(more), 1, 0.82, 0) end
+		GameTooltip:AddLine("Click: put a point in. Right-click: take it back. Nothing is learned until you click Save.", 0.6, 0.6, 0.6, true)
 	end
 	GameTooltip:Show()
 end
@@ -234,8 +267,8 @@ local function MakeCell(tree, tab, i, t)
 	b.plate:SetPoint("BOTTOMRIGHT", b.rank, "BOTTOMRIGHT", 1, -1)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", function(self, mouse)
-		if view.kind ~= "build" then Say("Pick or make a build on the left to plan in.") return end
 		if ST.Applying() then return end
+		if view.kind ~= "build" and not Drafting() then Say("Switch to this spec to put points into it.") return end
 		if mouse == "RightButton" then Remove(self.tab, self.index, IsShiftKeyDown()) else Add(self.tab, self.index, IsShiftKeyDown()) end
 		if GameTooltip:IsOwned(self) then CellTip(self) end
 	end)
@@ -336,15 +369,17 @@ end
 local function PaintTrees()
 	local T = ST.Trees()
 	local shown = Shown()
-	local have = view.kind == "build" and ST.Actual() or nil
+	local have = (view.kind == "build" or plan) and ST.Actual() or nil
 	local edit = Editable()
+	-- (your own talents: no further than your free points go)
+	local cap = view.kind == "actual" and (ST.Total(ST.Actual()) + ST.Free()) or nil
 	for tab, f in ipairs(trees) do
 		for i, b in pairs(f.cells) do
 			local t = T[tab].talents[i]
 			local v = shown[tab][i] or 0
 			b.rank:SetText(v .. "/" .. t.max)
 			if v >= t.max then b.rank:SetTextColor(0.3, 1, 0.3) elseif v > 0 then b.rank:SetTextColor(1, 0.82, 0) else b.rank:SetTextColor(0.6, 0.6, 0.6) end
-			local open = v > 0 or (edit and ST.CanAdd(plan, tab, i))
+			local open = v > 0 or (edit and ST.CanAdd(plan or shown, tab, i, cap))
 			if b.icon.SetDesaturated then b.icon:SetDesaturated(not open) end
 			b.icon:SetVertexColor(open and 1 or 0.55, open and 1 or 0.55, open and 1 or 0.55)
 			-- the edge: in a build, what is still to learn (gold), what you have that the build does not (red)
@@ -433,10 +468,12 @@ local function PaintBar()
 	else
 		local active = GetActiveTalentGroup and GetActiveTalentGroup() or 1
 		local other = (view.group or active) ~= active
-		Layout({ "save", "share" })
-		local shown = Shown()
-		local s = ("Points spent %d"):format(ST.Total(shown))
+		local more = Pending()
+		if more > 0 and not done then Layout({ "learn", "undo", "save", "share" }) else Layout({ "save", "share" }) end
+		local s = ("Points spent %d"):format(ST.Total(ST.Actual(view.group)))
 		if not other then s = s .. ("   free %d"):format(ST.Free()) end
+		if done then s = ("Learning %d / %d ..."):format(done, of)
+		elseif more > 0 then s = s .. ("   |cffffd100%d put in: Save learns %s|r"):format(more, more == 1 and "it" or "them") end
 		status:SetText(s)
 	end
 end
@@ -446,6 +483,18 @@ function Update()
 	if not BuildTrees() then status:SetText("The talents are not known yet. Close this window and open it again in a moment.") return end
 	-- a build that was deleted from under the window
 	if view.kind == "build" and not ST.Find(view.build.name) then view, plan = { kind = "actual" }, nil end
+	-- points put into your own talents: what has been learned since is no longer waiting, and with nothing left
+	-- waiting (or in the other spec) there is nothing to keep
+	if view.kind == "actual" and plan then
+		if not Drafting() then plan = nil
+		else
+			local have = ST.Actual()
+			for tab in ipairs(have) do
+				for i, rank in pairs(have[tab]) do if (plan[tab][i] or 0) < rank then plan[tab][i] = rank end end
+			end
+			if ST.Total(plan) <= ST.Total(have) then plan = nil end
+		end
+	end
 	PaintTrees()
 	PaintList()
 	PaintBar()
@@ -628,6 +677,15 @@ local function Create()
 			if view.build == b then plan = ST.NewPlan() Keep() Update() end
 		end })
 	end)
+	bar.learn = Button(win, "Save", 70, function()
+		local more = Pending()
+		if more < 1 or ST.Applying() then return end
+		local p = plan
+		Ask("SHAGGYTALENTS_SURE", (more == 1 and "Learn this talent point?" or ("Learn these %d talent points?"):format(more)) .. " Only a trainer can take them back.",
+			{ fn = function() if plan == p and Pending() > 0 then ST.Apply(p) Update() end end })
+	end, "Learns the points you have put in. Until then nothing is spent.")
+	bar.undo = Button(win, "Undo", 66, function() if view.kind == "actual" then plan = nil Update() end end,
+		"Takes back every point you have put in and not saved.")
 	bar.save = Button(win, "Save as a build", 130, function()
 		local p = Shown()
 		Ask("SHAGGYTALENTS_NAME", "A name for the build:", { text = "", fn = function(name) Select("build", ST.Save(name, p)) end })

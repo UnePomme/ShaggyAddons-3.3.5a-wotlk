@@ -16,8 +16,8 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local TEX = MEDIA .. [[textures\DiabolicUI_]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
-local TITLE = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+local TITLE = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
 local GAMEFONT = [[Fonts\FRIZQT__.TTF]]
 local EDGE = TEX .. "Tooltip_Small"
 local GAMEBAR = [[Interface\TargetingFrame\UI-StatusBar]]
@@ -595,6 +595,7 @@ end
 local function ToDefaults()
 	local c, db, set = SB.Char(), SB.DB(), Defaults()
 	c.bars, c.mods, c.gameCast, c.setupFit = set.bars, set.mods, nil, nil
+	c.font = nil          -- (a font a skin setup named: back to the one ShaggyBars is written with)
 	c.imported, c.quartzImported = true, true
 	for k, v in pairs(set.db) do db[k] = v end
 end
@@ -629,6 +630,255 @@ StaticPopupDialogs["SHAGGYBARS_DEFAULT"] = {
 		ToDefaults()
 		ReloadUI()
 	end,
+	timeout = 0, whileDead = 1, hideOnEscape = 1,
+}
+
+-- ------------------------------------------------------------------------------------------------
+-- (Cut for now: the settings have no buttons for these any more. The code is kept as it was, to come back to:
+-- SB.SetupUse("blizzard"), SB.SetupUse("diablo") or SB.SetupUse("clean") still asks and then puts the setup on.)
+-- Skin setups: one press gives all of ShaggyBars one of three looks - its art, frames, nameplates, cast bars, font,
+-- and where every bar and frame stands and how big it is - and puts the frames of the other Shaggy addons that are
+-- always on the screen (the quest tracker, the blessings bar) where they go with it. Nothing is switched off.
+--   blizzard  "Blizzard Skin Setup": the game's own strip with its gryphons, bar 1 on it with the menu and the bags,
+--             the experience bar across it, bars 6 and 5 above. The game's player and target frames, nameplates,
+--             cast bar and tooltips; plain boxes for the group; the game's font.
+--   diablo    "Diablo Skin Setup": the long Diablo frame with the orbs and the target bar. Bar 1 and, beside it, the
+--             damage meter and three buttons of the Diablo button bar; bars 6 and 5 in the row above. The Diablo font.
+--   clean     "Clean Skin Setup": no art. Bars 1, 6 and 5 stacked in the middle, nothing at the right edge, plain
+--             boxes for the group, a narrow plain font.
+-- In all of them bar 2 (the main bar's second page) and bars 7 to 10 are off, and a bar that comes to stand where
+-- another stood takes over its buttons and its keys. Everything starts from the layout a new character has
+-- (Layout.lua), as "Default" does, and the setup's own choices and places go over it.
+-- ------------------------------------------------------------------------------------------------
+local MENU_W, MENU_H, MENU_GAP = 61, 55, 3          -- (the Diablo button bar's measures: DiabloUnits.lua)
+local SETUPS = {
+	blizzard = { name = "Blizzard Skin Setup", font = [[Fonts\FRIZQT__.TTF]], ch = { art = "GRYPHON", xp = true, player = "game", target = "game",
+		pet = false, focus = false, tot = false, plates = "game", group = "box", cast = "game", swing = false, meter = true, side = true,
+		menu = false, perf = true, windows = "off", tips = false, titles = false, escape = false, numbersCD = true } },
+	diablo = { name = "Diablo Skin Setup", ch = { art = "WIDE2", xp = true, player = "orbs", target = "diablo", pet = true, focus = true, tot = true,
+		plates = "diablo", group = "bar", cast = "diablo", swing = true, meter = true, side = true, menu = true, perf = true,
+		windows = "bronze", tips = true, titles = true, escape = true, numbersCD = true } },
+	clean = { name = "Clean Skin Setup", font = [[Fonts\ARIALN.TTF]], ch = { art = "NONE", xp = false, player = "game", target = "game",
+		pet = false, focus = false, tot = false, plates = "diablo", group = "box", cast = "diablo", swing = false, meter = true, side = false,
+		menu = false, perf = true, windows = "off", tips = false, titles = false, escape = false, numbersCD = true } },
+}
+function SB.SetupName() return SB.DB().setup end
+
+-- where the bars and frames go in a setup (by their number or name), the settings of the modules that change with
+-- them, and the places of the other Shaggy addons' frames (others: tracker = the quest tracker's top right corner,
+-- from the bottom left corner of the screen; false: where it is at first)
+local function Places(key)
+	local out, modules, others = {}, {}, { tracker = false }
+	local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+	-- (the performance bar: small, in the bottom left corner; a module's place is that of its top left corner)
+	local function Perf() modules.ShaggyPerf = { enabled = true, position = { point = "BOTTOMLEFT", x = 8, y = 22, scale = 0.75 } } end
+	-- (beside the columns at the right edge, under the minimap)
+	local function TrackerBesideColumns() others.tracker = { W - 96, H - 215 } end
+	-- (the bag bar at its widest, as the game has it: the backpack 37, four bags of 30, the key ring 18, 5 between)
+	local BAGS_W = 37 + 4 * 35 + 23
+	-- the bag bar as the game has it: the backpack at the right end, which is where it is counted from
+	local function Bags(right, y, scale)
+		out.bags = { enabled = true, flip = true, perRow = 6, padding = 2, p = "BOTTOMRIGHT", rp = "BOTTOMLEFT", x = right / scale, y = y / scale, scale = scale }
+	end
+	-- x, y: the bottom left corner, from the bottom left corner of the screen
+	local function At(id, x, y, scale, more)
+		local t = { enabled = true, p = "BOTTOMLEFT", rp = "BOTTOMLEFT", x = x / scale, y = y / scale, scale = scale }
+		for k, v in pairs(more or {}) do t[k] = v end
+		out[id] = t
+	end
+	local function Row(pad) return { perRow = 12, padding = pad, buttons = 12 } end
+	out[2] = { enabled = false }
+	for id = 7, 10 do out[id] = { enabled = false } end
+	for k, id in ipairs({ 3, 4 }) do
+		out[id] = { enabled = key ~= "clean", p = "BOTTOMRIGHT", rp = "BOTTOMRIGHT", x = -7 - (k - 1) * 42, y = 98, perRow = 1, padding = 6, buttons = 12, scale = 1 }
+	end
+	if key == "diablo" then
+		-- the long frame of two rows: 24 buttons of 36 with 4 between, in the middle of the bottom edge
+		local left, bottom, cell = W / 2 - 478, 10, 480
+		At(1, left, bottom, 1, Row(4))
+		At(6, left, bottom + 40, 1, Row(4))
+		At(5, left + cell, bottom + 40, 1, Row(4))
+		-- beside bar 1: the damage meter, and at the right end three buttons of the Diablo button bar (which is
+		-- counted from the top left corner of its row); the game's menu and bag bar are not needed with them
+		local m, w = 36 / MENU_H, 3 * MENU_W + 2 * MENU_GAP
+		local menuX = left + cell + 476 - w * m
+		modules.DiabloMenu = { enabled = true, perRow = 12, buttons = { bag = true, lfg = true, pvp = true },
+			position = { point = "BOTTOMLEFT", x = menuX, y = bottom + 36, scale = m } }
+		out.micro, out.bags = { enabled = false }, { enabled = false }
+		local ms = 0.8
+		At("meter", left + cell + 2, bottom, ms, { rows = 1, rowH = 16, w = math.floor((menuX - 8 - (left + cell + 2)) / ms), frame = false })
+		At("stance", left, bottom + 76 + 34, 1)
+		At("pet", left + cell, bottom + 76 + 34, 1)
+		TrackerBesideColumns()
+		return out, modules, others
+	end
+	modules.DiabloMenu = { enabled = false }
+	if key == "clean" then
+		local left = W / 2 - 238
+		At(1, left, 6, 1, Row(4))
+		At(6, left, 46, 1, Row(4))
+		At(5, left, 86, 1, Row(4))
+		At("stance", left, 128, 1)
+		At("pet", left + 240, 128, 1)
+		Bags(W - 4, 2, 0.8)
+		At("micro", W - 12 - (BAGS_W + 253) * 0.8, 2, 0.8)
+		out.meter = { enabled = true, p = "BOTTOMRIGHT", rp = "BOTTOMRIGHT", x = -6, y = 44, scale = 1, rows = 5, w = 172 }
+		-- (the cast bars over the three bars and what stands on them)
+		out.castplayer = { p = "BOTTOM", rp = "BOTTOM", x = 0, y = 176 }
+		out.castpet = { p = "BOTTOM", rp = "BOTTOM", x = 0, y = 206 }
+		out.combo = { p = "BOTTOM", rp = "BOTTOM", x = 0, y = 240 }
+		Perf()
+		return out, modules, others
+	end
+	-- on the game's strip (1024 wide, buttons 36 with 6 between), counted from its corner; with the experience bar
+	-- across its top the row above stands higher, as in the game
+	local left, over = W / 2 - 512, 57
+	At(1, left + 8, 4, 1, Row(6))
+	At(6, left + 8, over, 1, Row(6))
+	At(5, left + 549, over, 1, Row(6))
+	At("stance", left + 30, over + 42, 1)
+	At("pet", left + 549, over + 42, 1)
+	At("micro", left + 552, 2, 1)
+	Bags(left + 1018, 2, 1)
+	At("xp", left, 43, 1, { style = "blizzard", width = 1024, height = 11 })
+	-- (in the bottom right corner, between the strip and the columns)
+	out.meter = { enabled = true, p = "BOTTOMRIGHT", rp = "BOTTOMRIGHT", x = -96, y = 6, scale = 1, rows = 5, w = 172 }
+	Perf()
+	TrackerBesideColumns()
+	return out, modules, others
+end
+
+-- Which bar comes to stand where which bar stood: so that the screen looks and plays as before, its buttons and its
+-- keys go with the place. places: where the bars go (GamePlaces). Each new place takes the nearest bar that is shown
+-- now, the nearest pairs first. Returns { [the bar that gets them] = the bar that has them now }, with every bar in
+-- it once on either side (a bar that gets another's buttons hands its own on), so that nothing is lost.
+local function Successors(places)
+	local ui, W = UIParent:GetEffectiveScale(), UIParent:GetWidth()
+	local pairsByGap, old, new = {}, {}, {}
+	for id = 1, 10 do
+		local bar = SB.bars[id]
+		if bar and bar.cfg.enabled ~= false and bar:IsShown() and bar:GetCenter() then
+			local x, y = bar:GetCenter()
+			local k = bar:GetEffectiveScale() / ui
+			old[id] = { x * k, y * k }
+		end
+	end
+	for id, p in pairs(places) do
+		if type(id) == "number" and p.enabled and p.x then
+			local s, pad, per = p.scale or 1, p.padding or 2, p.perRow or 12
+			local w, h = (per * 36 + (per - 1) * pad) * s, (12 / per * 36 + (12 / per - 1) * pad) * s
+			if p.rp == "BOTTOMRIGHT" then new[id] = { W + p.x * s - w / 2, p.y * s + h / 2 }
+			else new[id] = { p.x * s + w / 2, p.y * s + h / 2 } end
+		end
+	end
+	for to, at in pairs(new) do
+		for from, was in pairs(old) do
+			pairsByGap[#pairsByGap + 1] = { to = to, from = from, gap = (at[1] - was[1]) ^ 2 + (at[2] - was[2]) ^ 2 }
+		end
+	end
+	table.sort(pairsByGap, function(a, b) if a.gap ~= b.gap then return a.gap < b.gap end if a.to ~= b.to then return a.to < b.to end return a.from < b.from end)
+	local moves, given = {}, {}
+	for _, p in ipairs(pairsByGap) do
+		if not moves[p.to] and not given[p.from] then moves[p.to], given[p.from] = p.from, true end
+	end
+	-- (a bar that gets buttons, and whose own nobody takes: they go to a bar that gave its away and got none)
+	local spare, empty = {}, {}
+	for to in pairs(moves) do if not given[to] then spare[#spare + 1] = to end end
+	for from in pairs(given) do if not moves[from] then empty[#empty + 1] = from end end
+	table.sort(spare) table.sort(empty)
+	for k, to in ipairs(empty) do moves[to] = spare[k] end
+	for to, from in pairs(moves) do if to == from then moves[to] = nil end end
+	return moves
+end
+-- the buttons of whole bars go over to other bars (moves: as Successors gives them)
+local function MoveButtons(moves)
+	if not next(moves) then return end
+	local before = ReadButtons()
+	local want = {}
+	for slot, d in pairs(before) do want[slot] = d end
+	for to, from in pairs(moves) do
+		for i = 1, 12 do want[(to - 1) * 12 + i] = before[(from - 1) * 12 + i] end
+	end
+	local _, missing = Put(want)
+	SayMissing(missing)
+end
+
+-- the setup is put on: the buttons and keys go with their places, everything starts from the default layout, the
+-- setup's choices and places are written over it, and the interface is loaded again
+local asked
+local function UseSetup(key)
+	local S = SETUPS[key]
+	if not S then return end
+	if InCombatLockdown() then SB.Print("not while you are fighting.") return end
+	local places, modules, others = Places(key)
+	local moves = Successors(places)
+	MoveButtons(moves)
+	SB.MoveKeys(moves)
+	SB.Char().gameUI = nil
+	ToDefaults()
+	local mine = Mine()
+	local base = Read(mine)
+	local ch = SB.Copy(base)
+	for k, v in pairs(S.ch) do ch[k] = v end
+	Write(mine, ch, base)
+	-- (the game's strip whole, with room for the menu and the bags; the setup places the bars itself, so nothing is
+	-- fitted into the art after the reload)
+	local c = SB.Char()
+	c.setupFit = nil
+	if ch.art == "GRYPHON" then
+		-- (its place is said outright: in the middle of the bottom edge, standing on it. A bar's place is that of
+		-- its top left corner, so the strip, 43 high, is 43 up)
+		c.mods = type(c.mods) == "table" and c.mods or {}
+		local strip = type(c.mods.BlizzardArt) == "table" and c.mods.BlizzardArt or {}
+		c.mods.BlizzardArt = strip
+		strip.enabled, strip.layout, strip.leftCap, strip.rightCap = true, "CLASSIC", "GRYPHON", "GRYPHON"
+		strip.alpha, strip.fadeout = 1, false
+		strip.position = { growHorizontal = "RIGHT", growVertical = "DOWN", point = "BOTTOMLEFT", scale = 1, x = UIParent:GetWidth() / 2 - 512, y = 43 }
+	end
+	for id, place in pairs(places) do
+		local cfg = SB.Config(id)
+		for k, v in pairs(place) do cfg[k] = v end
+	end
+	c.mods = type(c.mods) == "table" and c.mods or {}
+	for name, set in pairs(modules) do
+		local cfg = type(c.mods[name]) == "table" and c.mods[name] or {}
+		c.mods[name] = cfg
+		for k, v in pairs(set) do
+			if k == "position" and type(cfg.position) == "table" then
+				for pk, pv in pairs(v) do cfg.position[pk] = pv end
+			elseif k == "buttons" then
+				-- (said outright for each one: a button that is not named would come back as the module has it at first)
+				local buttons = type(cfg.buttons) == "table" and cfg.buttons or {}
+				cfg.buttons = buttons
+				for name2 in pairs(buttons) do buttons[name2] = false end
+				buttons.bartender, buttons.mainmenu = false, false
+				for name2, on in pairs(v) do buttons[name2] = on end
+			else
+				cfg[k] = v
+			end
+		end
+	end
+	-- the font of all of ShaggyBars' own text (nothing named: the Diablo one it is written with)
+	c.font = S.font
+	-- The other Shaggy addons' frames that are always on the screen: put where they go with this setup, straight in
+	-- their own saved settings (they read them when the interface is loaded). One that is not installed is left out.
+	local maps = rawget(_G, "ShaggyMapsDB")
+	if type(maps) == "table" then maps.trackPos = others.tracker or nil end
+	local buffs = rawget(_G, "ShaggyBuffsDB")
+	if type(buffs) == "table" and type(buffs.pos) == "table" then buffs.pos.bar = nil end
+	SB.DB().setup = key
+	ReloadUI()
+end
+function SB.SetupUse(key)
+	if not SETUPS[key] then return end
+	if InCombatLockdown() then SB.Print("not while you are fighting.") return end
+	asked = key
+	StaticPopup_Show("SHAGGYBARS_SETUP", SETUPS[key].name)
+end
+StaticPopupDialogs["SHAGGYBARS_SETUP"] = {
+	text = "%s?\n\nEverything in ShaggyBars is set for this look, as \"Default\" would: bars, art, frames, nameplates, font, and where everything stands. The quest tracker and the blessings bar of the other Shaggy addons are put in their places too. A bar that comes to stand where another stood takes over its buttons and its keys. Your other key bindings and the spells for clicks on the heal frames stay. The interface is loaded again.",
+	button1 = YES or "Yes", button2 = NO or "No",
+	OnAccept = function() if asked then UseSetup(asked) end end,
 	timeout = 0, whileDead = 1, hideOnEscape = 1,
 }
 

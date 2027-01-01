@@ -260,11 +260,11 @@ local function Draw()
 	local list = Quests()
 	local quests = #list
 	Achievements(list)
-	shown = list
 	-- (a quest that is out of the log is not followed any more; Q.read: the log has been read once)
 	local f = A.Followed()
 	if f and f.quest and Q.read and not Q.log[f.quest] then A.Follow(nil) f = nil end
-	if #list == 0 then frame:Hide() Items({}) return end
+	-- (not while the corner is pulled: the list is only not read yet)
+	if #list == 0 and not (grip and grip.from) then frame:Hide() Items({}) return end
 	frame:Show()
 	head.text:SetText(quests > 0 and ("Quests  |cffb8a888%d|r"):format(GetNumQuestWatches()) or "Achievements")
 	usedTitles, usedLines = 0, 0
@@ -329,7 +329,7 @@ local function Draw()
 	SM.TrackerScroll(0)
 	scroll:EnableMouseWheel(over > 0)
 	grip.may = not shut and not SM.DB().qLock
-	if not grip.may then grip:Hide() end
+	if not grip.may and not grip.from then grip:Hide() end
 	scroll:UpdateScrollChildRect()
 	for i = usedTitles + 1, #titles do titles[i]:Hide() titles[i].block = nil end
 	for i = usedLines + 1, #lines do lines[i]:Hide() end
@@ -482,7 +482,11 @@ local function Create()
 	grip = CreateFrame("Button", nil, frame)
 	grip:SetWidth(16) grip:SetHeight(16)
 	grip:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 2, 4)
-	grip:SetFrameLevel(frame:GetFrameLevel() + 6)
+	-- (The list is on a low layer, so that windows and bars lie over it. The corner is not: where an action bar or
+	-- another frame stands over the foot of the list - an empty button is not seen, but it takes the click - the
+	-- corner must still be the one that is clicked. It is only there while the mouse is in the list.)
+	grip:SetFrameStrata("HIGH")
+	grip:SetFrameLevel(30)
 	grip:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
 	grip:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
 	grip:SetPushedTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Down]])
@@ -507,10 +511,12 @@ local function Create()
 		end
 		Let(self)
 	end)
-	grip:SetScript("OnHide", Let)
+	-- (The pull is not over when the corner is hidden for a moment - the list is drawn anew while it is pulled, and may
+	-- be gone and back - but when the mouse button is let go, here or anywhere.)
 	grip:SetScript("OnUpdate", function(self)
 		local f = self.from
 		if not f then return end
+		if not IsMouseButtonDown("LeftButton") then Let(self) return end
 		local x, y = GetCursorPosition()
 		if x == f.x and y == f.y then return end
 		f.x, f.y = x, y

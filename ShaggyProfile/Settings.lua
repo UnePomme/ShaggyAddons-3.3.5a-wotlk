@@ -14,7 +14,7 @@ M.DATA = {
 	ShaggyAccountingDB = { "accounting", "prices", "pricesFromAIO", "importedFromAIO" },
 	ShaggyAlertDB = {},
 	ShaggyAuctionsDB = { "prices", "pricesFromAIO", "importedFromAIO", "auctions.found", "auctions.dealLeads", "auctions.dealLeadsAt", "auctions.lastScan" },
-	ShaggyBagsDB = { "realms", "guilds" },
+	ShaggyBagsDB = { "realms", "guilds", "layouts" },
 	ShaggyBarsDB = { "plateNames", "plateCount" },
 	ShaggyBarsCharDB = { "savedButtons" },
 	ShaggyAnalyticsDB = { "stats", "send", "statsChar", "server", "perf", "timers", "runs", "listening", "roam", "where", "left", "no", "raidOn", "keepLog" },
@@ -40,7 +40,7 @@ M.DATA = {
 	ShaggyStatsCharDB = {},
 	ShaggyTalentsDB = {},
 	ShaggyTalentsCharDB = {},
-	ShaggyTooltipsDB = { "kills", "prices", "looks", "pricesFromAIO", "importedFromAIO" },
+	ShaggyTooltipsDB = { "kills", "xpRates", "prices", "looks", "pricesFromAIO", "importedFromAIO" },
 	ShaggyTranslateDB = { "importedFromAIO" },
 	Blizzard_CombatLog_Filters = {},
 }

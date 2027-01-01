@@ -37,9 +37,15 @@ StaticPopupDialogs["SHAGGYOUTFITS_NAME"] = {
 	end,
 	EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
 }
-local function AskName(question, was, done)
+-- most: how long it may be (an outfit's name is the game's, a look's is ours and may be longer)
+local function AskName(question, was, done, most)
 	local pop = StaticPopup_Show("SHAGGYOUTFITS_NAME", question)
-	if pop then pop.data = { was = was, done = done } pop.editBox:SetText(was or "") pop.editBox:HighlightText() end
+	if pop then
+		pop.data = { was = was, done = done }
+		pop.editBox:SetMaxLetters(most or SO.NAME_MAX)
+		pop.editBox:SetText(was or "")
+		pop.editBox:HighlightText()
+	end
 end
 SO.AskName = AskName
 

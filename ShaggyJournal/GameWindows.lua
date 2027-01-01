@@ -1,7 +1,7 @@
 --[[
-	ShaggyJournal: a search box in two of the game's own windows (on the character window): the page of pets and
-	mounts, right of its "Mounts" tab, and the Reputation page, in the same place. What you type stays until the page
-	is closed. And a "Journal" button on the character page. In combat the pets page is left as it is: the game does not let its buttons be changed then.
+	ShaggyJournal: in two of the game's own windows (on the character window): a search box on the page of pets and
+	mounts, right of its "Mounts" tab (what you type stays until the page is closed), and the journal's own list of
+	reputations on the Reputation page, in place of the game's. And a "Journal" button on the character page. In combat the pets page is left as it is: the game does not let its buttons be changed then.
 ]]
 local SJ = ShaggyJournal
 
@@ -104,95 +104,69 @@ local function BuildPets()
 end
 
 -- ------------------------------------------------------------------------------------------------
--- reputations. While something is searched for, the folded groups are opened (and folded again afterwards), and the
--- rows are filled with what fits.
+-- reputations. The game's list on the Reputation page is put away, and the journal's own is there in its place: the
+-- search box and the two ticks, the list with its bars and numbers, and the details of the one you click in a pane
+-- at the right of the character window. Made the first time the page is shown: only then is it known where the
+-- game's own list lies, which ours covers exactly.
 -- ------------------------------------------------------------------------------------------------
-local ROWS, ROW_H = 15, 26
-local reps, busy, unfolded = nil, false, nil
+local PANE_W = 400
+local host, pane
 
-local function Unfold()
-	if unfolded then return end
-	unfolded = {}
-	busy = true
-	local i = 1
-	while i <= GetNumFactions() do
-		local name, _, _, _, _, _, _, _, header, folded = GetFactionInfo(i)
-		if header and folded then unfolded[name] = true ExpandFactionHeader(i) end
-		i = i + 1
+local function HideGame()
+	for i = 1, (NUM_FACTIONS_DISPLAYED or 15) do
+		local row = _G["ReputationBar" .. i]
+		if row then row:Hide() end
 	end
-	busy = false
-end
-local function FoldAgain()
-	if not unfolded then return end
-	busy = true
-	for i = GetNumFactions(), 1, -1 do
-		local name, _, _, _, _, _, _, _, header, folded = GetFactionInfo(i)
-		if header and not folded and unfolded[name] then CollapseFactionHeader(i) end
+	for _, name in ipairs({ "ReputationListScrollFrame", "ReputationFrameFactionLabel", "ReputationFrameStandingLabel", "ReputationFrameTopTreeTexture",
+		"ReputationFrameTopTreeTexture2", "ReputationDetailFrame" }) do
+		local f = _G[name]
+		if f then f:Hide() end
 	end
-	unfolded = nil
-	busy = false
 end
 
-local function Part(i, name) return _G["ReputationBar" .. i .. name] end
-local function Switch(t, on) if t then if on then t:Show() else t:Hide() end end end
-
-local function FillReps()
-	if busy or not reps then return end
-	local want = reps:Want()
-	if want == "" then return end
-	busy = true
-	local fits = {}
-	for i = 1, GetNumFactions() do
-		local name, _, _, _, _, _, _, _, header, _, has = GetFactionInfo(i)
-		if name and (not header or has) and name:lower():find(want, 1, true) then fits[#fits + 1] = i end
-	end
-	if not FauxScrollFrame_Update(ReputationListScrollFrame, #fits, ROWS, ROW_H) then ReputationListScrollFrameScrollBar:SetValue(0) end
-	local offset = FauxScrollFrame_GetOffset(ReputationListScrollFrame)
-	Switch(ReputationFrameTopTreeTexture, false)
-	Switch(ReputationFrameTopTreeTexture2, false)
-	for i = 1, ROWS do
-		local row, at = _G["ReputationBar" .. i], fits[offset + i]
-		if at then
-			local name, _, standing, low, high, now, war = GetFactionInfo(at)
-			row.index, row.isCollapsed = at, nil
-			Part(i, "FactionName"):SetText(name)
-			local text = GetText and GetText("FACTION_STANDING_LABEL" .. standing, UnitSex("player")) or _G["FACTION_STANDING_LABEL" .. standing]
-			Part(i, "ReputationBarFactionStanding"):SetText(text)
-			row.standingText = text
-			row.tooltip = (HIGHLIGHT_FONT_COLOR_CODE or "") .. " " .. (now - low) .. " / " .. (high - low) .. (FONT_COLOR_CODE_CLOSE or "")
-			local bar, c = Part(i, "ReputationBar"), FACTION_BAR_COLORS[standing]
-			bar:SetMinMaxValues(0, high - low)
-			bar:SetValue(now - low)
-			bar:SetStatusBarColor(c.r, c.g, c.b)
-			ReputationFrame_SetRowType(row, 0, true)
-			Switch(Part(i, "LeftLine"), false)
-			Switch(Part(i, "BottomLine"), false)
-			Switch(Part(i, "ReputationBarAtWarHighlight1"), war)
-			Switch(Part(i, "ReputationBarAtWarHighlight2"), war)
-			local picked = at == GetSelectedFaction() and ReputationDetailFrame:IsShown()
-			Switch(Part(i, "ReputationBarHighlight1"), picked)
-			Switch(Part(i, "ReputationBarHighlight2"), picked)
-			row:Show()
-		else
-			row:Hide()
-		end
-	end
-	busy = false
-end
-
-local function RepsChanged()
-	if reps:Want() ~= "" then Unfold() elseif unfolded then FoldAgain() else return end
-	ReputationListScrollFrameScrollBar:SetValue(0)
-	ReputationFrame_Update()
+local function MakeReps()
+	if host then return end
+	local page = ReputationFrame
+	-- where the game's list lies, from the page's top left corner (the numbers after "or": where it lies as the game ships)
+	local L, T = page:GetLeft(), page:GetTop()
+	local label, scroll, bar, first = ReputationFrameFactionLabel, ReputationListScrollFrame, ReputationListScrollFrameScrollBar, ReputationBar1
+	local left = L and first and first:GetLeft() and (first:GetLeft() - L - 4) or 20
+	local top = T and label and label:GetTop() and (label:GetTop() - T + 6) or -72
+	local right = L and ((bar and bar:GetRight()) or (scroll and scroll:GetRight() and scroll:GetRight() + 22))
+	right = right and (right - L) or 348
+	local bottom = T and scroll and scroll:GetBottom() and (scroll:GetBottom() - T) or -432
+	if right - left < 250 or top - bottom < 200 then left, top, right, bottom = 20, -72, 348, -432 end
+	host = CreateFrame("Frame", nil, page)
+	host:SetPoint("TOPLEFT", page, "TOPLEFT", left, top)
+	host:SetWidth(right - left) host:SetHeight(top - bottom)
+	host:SetFrameLevel((page:GetFrameLevel() or 1) + 5)
+	pane = CreateFrame("Frame", "ShaggyJournalRepPane", page)
+	pane:SetPoint("TOPLEFT", host, "TOPRIGHT", 18, 44)
+	pane:SetWidth(PANE_W) pane:SetHeight(top - bottom + 44)
+	pane:SetFrameLevel((page:GetFrameLevel() or 1) + 5)
+	pane:SetBackdrop({ bgFile = [[Interface\DialogFrame\UI-DialogBox-Background]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
+		tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+	pane:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+	pane:EnableMouse(true)
+	pane:SetClampedToScreen(true)
+	pane:Hide()
+	local close = CreateFrame("Button", nil, pane, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", 0, 0)
+	local view = SJ.RepView(host, { listW = right - left, searchW = 96, narrow = true, detailsIn = pane, onPick = function() pane:Show() end })
+	view.Shown = function() return host:IsVisible() end
+	SJ.repPage = view
+	if ShaggySkin and ShaggySkin.Dress then pcall(ShaggySkin.Dress, host) pcall(ShaggySkin.Dress, pane) end
 end
 
 local function BuildReps()
-	if reps or not ReputationFrame or not ReputationFrame_Update then return end
-	-- (the same place as on the other page: beside "Standing", which it must not cover)
-	reps = Box(ReputationFrame, 68, RepsChanged)
-	reps:SetPoint("TOPRIGHT", ReputationFrame, "TOPRIGHT", -44, -50)
-	hooksecurefunc("ReputationFrame_Update", FillReps)
-	ReputationFrame:HookScript("OnHide", function() reps:SetText("") reps:ClearFocus() FoldAgain() end)
+	if not ReputationFrame or not ReputationFrame_Update or not SJ.RepView then return end
+	hooksecurefunc("ReputationFrame_Update", function() if host then HideGame() end end)
+	ReputationFrame:HookScript("OnShow", function()
+		MakeReps()
+		HideGame()
+		SJ.repPage.Refresh(true)
+	end)
+	ReputationFrame:HookScript("OnHide", function() if pane then pane:Hide() end end)
 end
 
 -- a button on the character page, at the bottom left between the edge and the weapons (the ammunition slot is on their right)

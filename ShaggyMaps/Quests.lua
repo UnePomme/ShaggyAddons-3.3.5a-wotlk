@@ -4,8 +4,8 @@
 	         the holidays in the game's calendar. Blue: a daily. Dark: far below your level (a setting)
 	  ?      a quest you can hand in. Blue: a daily, or one that can be handed in again and again
 	  swords, bags and gears
-	         where to do what is left of the quests in your log: whom to kill, where things to gather come from, and the
-	         rest (something to use, a place to see)
+	         where to do what is left of the quests in your log: whom to kill (for a thing they drop as well), where
+	         things to pick up or buy are, and the rest (something to use, also on a creature; a place to see)
 	  Tooltips of creatures, items and objects say which of your quests want them, and how many are left.
 	The quests, who gives them and where things are come from the server's own data (QuestData.lua, made by
 	build-quests.py). Right-click a quest's mark on the map to hide it for good; the settings bring them back.
@@ -563,9 +563,18 @@ local function Work()
 				for j, part in ipairs(Q.Parts(id)) do
 					local o = part.obj
 					if o and not part.ok then
+						-- The mark: swords where something is to be killed, also for a thing it drops; a bag where a thing is
+						-- picked up or bought; a gear for the rest. A creature that only counts once something is done to it
+						-- (the quest words it its own way: "Peons Awoken") is not for killing: a gear.
+						local how = o.kind
+						if how == "c" and o.text and o.text ~= "" then
+							local words = o.text:lower()
+							if not (words:find("slain") or words:find("kill") or words:find("destroy") or words:find("defeat") or words:find("dead")) then how = "use" end
+						end
 						local function Go(kind, n, chance)
+							local job = (o.kind == "i" and kind == "c") and "c" or how
 							for _, p in ipairs(Q.PlacesOf(kind, n)) do
-								Mark(zones, p[1], "todo", p[2], p[3], 0.006, { id = id, part = j, who = Q.NameOf(kind, n), inside = p[4], chance = chance, sold = kind == "v", job = o.kind })
+								Mark(zones, p[1], "todo", p[2], p[3], 0.006, { id = id, part = j, who = Q.NameOf(kind, n), inside = p[4], chance = chance, sold = kind == "v", job = job })
 							end
 						end
 						if o.kind == "c" then
@@ -861,7 +870,8 @@ function Q.MiniPins()
 			local c, s = turn and cos(turn) or 1, turn and sin(turn) or 0
 			local half = Minimap:GetWidth() / 2
 			for _, m in ipairs(list) do
-				if m.kind ~= "todo" or db.qTodo then
+				-- (where to do a quest: with "Where to do my quests". The "!" and "?": only with their own tick)
+				if (m.kind == "todo" and db.qTodo) or (m.kind ~= "todo" and db.qMiniBang) then
 					local east, north = (m.x - px) * info[4], (py - m.y) * info[5]
 					if east * east + north * north < (radius * 0.94) ^ 2 then
 						if turn then east, north = east * c + north * s, north * c - east * s end

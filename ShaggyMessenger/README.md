@@ -1,4 +1,4 @@
-# ShaggyMessenger 1.150
+# ShaggyMessenger 1.155
 
 Whispers in a messenger window, a tidier chat, and chat sounds. Open it with `/sme`; `/sme Name` starts a whisper;
 `/sme options` (or the gear in the window) opens the settings. People call it SME for short.
@@ -28,7 +28,8 @@ is there, which are in class colours. Chat does not carry it, so what is not kno
 /who, one every seven seconds at most and never in a fight: it can take a moment, and the first line of someone new is
 without. What was learned is kept for a month.
 
-**ShaggyGames.** The channel named ShaggyGames has a tab of its own, with everyone who is in it at the left: the place
+**ShaggyAddons.** The channel named ShaggyAddons, which the Shaggy addons share so that together they take one of
+your ten channels, has a tab of its own, with everyone who is in it at the left: the place
 to find someone for a game (click a name to whisper). The messenger joins it by itself, with or without the
 ShaggyGames addon, and what is said there shows only in the messenger. Right-click the tab, or untick it in the
 settings, to put it away.
@@ -42,6 +43,10 @@ after typing `/wim addon_messages` once.
 on each chat window, names in class colours, the chat box staying on the last channel, arrow keys in the chat box,
 Tab to switch channel, mouse wheel scrolling (Shift: a page, Ctrl: to the end), and repeated lines in public
 channels hidden, and the last 150 lines of each chat window brought back after a /reload. Each has its own tick.
+
+**Channel numbers.** In the game's chat settings, under Global Channels, drag a channel by its name to give it
+another number. You are shown the new numbers and asked first: the channels that move are left and joined again.
+LookingForGroup keeps its number.
 
 **Sounds and mentions.** A sound of your choice for whispers, guild, officer, party, raid, raid leader, battleground
 and numbered channels (the game's own sounds). When your name or one of your own words is said, the mention sound

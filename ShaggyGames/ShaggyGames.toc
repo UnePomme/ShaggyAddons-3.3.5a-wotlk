@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyGames|cFF00FF00 v1.22|r
+## Title: ShaggyGames|cFF00FF00 v1.25|r
 ## Notes: Games to play with other players who have ShaggyGames, or against the computer: Connect 4, chess, checkers, Reversi, Battleboat and poker. /sgames
 ## Author: Shaggy
-## Version: 1.22
+## Version: 1.25
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyGamesDB
 

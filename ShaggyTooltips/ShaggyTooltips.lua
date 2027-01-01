@@ -22,7 +22,7 @@ if ShaggyTooltips then return end
 ShaggyTooltips = {}
 
 local LINES = {
-	{ key = "market", label = "Market value", tip = "What the item usually sells for at the auction house." },
+	{ key = "market", label = "Market value", tip = "What the item usually sells for at the auction house. With no price from your own faction's auction house, the other faction's on this realm is shown, with its name." },
 	{ key = "minbuy", label = "Min buyout", tip = "The cheapest one at the last scan, and how long ago that was." },
 	{ key = "disenchant", label = "Disenchant value", tip = "About what disenchanting it gives, priced at market value." },
 	{ key = "deDetail", label = "Disenchant materials", tip = "Under the disenchant value: each material it gives, the average amount, and what that is worth." },
@@ -48,7 +48,7 @@ local LINES = {
 	{ mob = true, key = "mobRep", label = "Reputation", tip = "What killing it gives or takes." },
 	{ mob = true, key = "mobSkin", label = "Skinning", tip = "The skill it asks, when you can skin (or for herbs, ore or scrap, when you have that profession)." },
 	{ mob = true, key = "mobPockets", label = "Pockets (rogues)", tip = "What can be picked from its pockets." },
-	{ mob = true, key = "mobXP", label = "Kills to level", tip = "How many of it you still need for your next level, and the experience each gives. Not shown at the highest level." },
+	{ mob = true, key = "mobXP", label = "Kills to level", tip = "How many of it you still need for your next level, and the experience each gives, on corpses too. Rested experience, heirlooms and the experience rate of your character are counted in (the rate is read off your own kills, alone: right from your second kill on). Not shown at the highest level." },
 	{ mob = true, key = "mobKills", label = "How often you killed it", tip = "You or your group, counted for each character." },
 	{ mob = true, key = "mobHealth", label = "Max health and mana", tip = "In numbers." },
 	{ mob = true, key = "mobMouse", label = "At the mouse", tip = "The tooltip of a creature or a player in the world is shown at the bottom right of the mouse. Off: where the game puts it." },
@@ -276,7 +276,7 @@ OnItem = function(tip)
 		return
 	end
 	if not id then return end
-	local market, minBuy, _, last = ShaggyPrices.Get(id)
+	local market, minBuy, _, last, from = ShaggyPrices.Get(id)
 	local added = scored and true or false
 	-- what a merchant pays, or that none takes it: only when the game has not written its own "Sell Price:" line, and then
 	-- the way it does (with its own coins) and in the same place (first)
@@ -291,7 +291,8 @@ OnItem = function(tip)
 	end
 	if db.market and market then
 		local above = tip.shaggySrcFirst
-		Add(tip, "Market value", market)
+		-- (a price from the other faction's auction house, for want of one from yours: it says so)
+		Add(tip, from and ("Market value (" .. from .. ")") or "Market value", market)
 		tip.shaggyMarket = above or tip:NumLines()
 		added = true
 	end

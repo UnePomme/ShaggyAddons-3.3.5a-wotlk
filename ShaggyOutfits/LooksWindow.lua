@@ -1,7 +1,7 @@
 --[[
 	ShaggyOutfits: Looks. Every thing you can wear that shows, by where it is worn and what it is made of; things
 	that look the same are one look. (LooksData.lua, made from the server's own item list.)
-	  the top       the kind of thing; a search by name; "Collected" / "Not collected"; and a row of colours, to find
+	  the top       the kind of thing; a search by name; "Show Only Collected"; and a row of colours, to find
 	                looks of one colour
 	  the corner    pull it for more looks across and down
 	  the grid      your character in each look of the kind chosen. Click one: it goes into the look you are
@@ -12,7 +12,7 @@
 	                character: click one to have it back.
 	  "Suggest"     whole looks that go together, on your character: see Ideas.lua. "Any style" keeps the grid to one style.
 	                "Suggest weapons": the look at the left, or one right-clicked, with weapons that go with it.
-	With ShaggyTooltips, a look you have not collected yet is marked "new", and the list can be kept to those.
+	With ShaggyTooltips, a look you have not collected yet is marked "new", and the list can be kept to the ones you have.
 	The game knows a thing only once the server has told it: things you have never met are asked for as you go,
 	and fill in after a moment.
 ]]
@@ -34,7 +34,7 @@ local arms = nil                                        -- weapons for one look:
 local style = nil                                       -- the style looked for (a letter: Ideas.lua)
 local saved = false                                     -- the grid shows your saved looks ("Load")
 local cat, page, list, look, text, bare = 1, 1, {}, {}, "", true
-local showHave, showNew, colour = false, false, nil     -- "Collected", "Not collected", the colour looked for
+local showHave, colour = false, nil     -- "Show Only Collected", the colour looked for
 local quality = nil                                     -- the qualities looked for: { [3] = true, ... } (nil: any)
 local QUALITY_NAME = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", [7] = "Heirloom" }
 local asker, waiting
@@ -43,6 +43,11 @@ local function Has(id)
 	local theirs = rawget(_G, "ShaggyTooltips")
 	if theirs and theirs.HasLook then return theirs.HasLook(id) end
 	return nil
+end
+-- how many looks you have collected: while it stays the same, so do the ideas for what you have
+local function HasCount()
+	local theirs = rawget(_G, "ShaggyTooltips")
+	return theirs and theirs.LookCount and theirs.LookCount() or nil
 end
 
 -- the looks of a kind: read from its line of LooksData.lua the first time it is opened
@@ -101,8 +106,8 @@ end
 local function Filter()
 	saved, tries = false, 0          -- (whatever is looked for, it is among all the looks again)
 	if ideas then
-		list = (arms and SO.WeaponIdeas or SO.Ideas)({ look = arms and arms.base or basis, colour = colour, style = style, quality = quality, has = Has,
-			only = (showHave ~= showNew) and (showHave and "have" or "new") or nil }) or {}
+		list = (arms and SO.WeaponIdeas or SO.Ideas)({ look = arms and arms.base or basis, colour = colour, style = style, quality = quality, has = Has, stamp = HasCount(),
+			only = showHave and "have" or nil }) or {}
 		return
 	end
 	local all = Parse(cat)
@@ -110,7 +115,7 @@ local function Filter()
 	-- (weapons, shirts and tabards have no style)
 	local styled = style and (DATA[cat][1] ~= "Weapons" and DATA[cat][3] ~= "SHIRT" and DATA[cat][3] ~= "TABARD")
 	-- (both ticks, or neither: everything)
-	local only = (showHave ~= showNew) and (showHave and "have" or "new") or nil
+	local only = showHave and "have" or nil
 	-- (the ruleset's transmogrifier takes nothing grey or white: a look that only such things have is left out)
 	local rules = SO.Pricing()
 	if want == "" and not only and not colour and not quality and not rules and not styled then list = all return end
@@ -489,6 +494,8 @@ local function Load(set)
 	look = {}
 	for part, id in pairs(set.items) do look[part] = id end
 	win.editing = (not ideas) and set.name or arms and arms.name or nil          -- (an idea has no name of its own yet: "Save" asks for one)
+	-- (... and offers the idea's own: it is written into the box, to keep or to change)
+	if ideas and not arms then win.suggested = set.name elseif not ideas then win.suggested = nil end
 	bare = true
 	PaintLook()
 	if saved then SavedNames() end
@@ -518,7 +525,7 @@ local function Suggest()
 	ideas = true
 	Filter()
 	if #list == 0 then
-		SO.Print("nothing goes together with what is asked for: try another colour or style, or \"Collected\" without its tick.")
+		SO.Print("nothing goes together with what is asked for: try another colour or style, or \"Show Only Collected\" without its tick.")
 	end
 	Paint()
 end
@@ -538,7 +545,7 @@ local function SuggestArms(set)
 	ideas = true
 	Filter()
 	if #list == 0 then
-		SO.Print("no weapons found for this look. They are of the kinds you hold now, so hold some; or try another colour, or \"Collected\" without its tick.")
+		SO.Print("no weapons found for this look. They are of the kinds you hold now, so hold some; or try another colour, or \"Show Only Collected\" without its tick.")
 	end
 	Paint()
 end
@@ -579,7 +586,7 @@ local function Keep(name, items)
 	local ok, why = SO.SaveLook(name, items)
 	if not ok then SO.Print(why) return end
 	-- (from here on the look at the left is the one that was saved, piece by piece)
-	look, bare, win.editing = items, true, why
+	look, bare, win.editing, win.suggested = items, true, why, nil
 	SO.Print(("the look \"%s\" has been saved. \"Load\" in the Looks window brings it back."):format(why))
 	SO.Refresh()
 end
@@ -595,14 +602,14 @@ local function Save()
 	if not bare and not SO.Char().overRead then
 		ask = "Your transmogs are not known yet, so this saves the gear under them.\nTo save the transmogs: cancel, open the transmogrifier's menu once, then save.\n\n" .. ask
 	end
-	SO.AskName(ask, win.editing or "", function(name)
-		local there = SO.FindLook((name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.NAME_MAX))
+	SO.AskName(ask, win.editing or (win.suggested or ""):sub(1, SO.LOOK_NAME_MAX), function(name)
+		local there = SO.FindLook((name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.LOOK_NAME_MAX))
 		if there and there.name ~= win.editing then
 			SO.AskSure(("There is a look called \"%s\" already. Replace it?"):format(there.name), function() Keep(name, items) end)
 		else
 			Keep(name, items)
 		end
-	end)
+	end, SO.LOOK_NAME_MAX)
 end
 
 -- a right-click on a saved look
@@ -620,7 +627,7 @@ local function SavedMenu(set)
 				local ok, why = SO.RenameLook(set.name, name)
 				if not ok then SO.Print(why) end
 				SO.Refresh()
-			end)
+			end, SO.LOOK_NAME_MAX)
 		end },
 		{ text = "Delete", notCheckable = true, func = function() SO.AskDeleteLook(set.name) end },
 		{ text = CANCEL or "Cancel", notCheckable = true },
@@ -931,7 +938,7 @@ local function Create()
 	local clear = Button(win, "Clear", 62, function()
 		-- (everything goes: the look, and your own gear if "My gear" had put it on)
 		look, basis = {}, nil
-		win.editing = nil
+		win.editing, win.suggested = nil, nil
 		bare = true
 		if ideas then page = 1 Filter() end
 		Paint()
@@ -939,7 +946,7 @@ local function Create()
 	clear:SetPoint("LEFT", load, "RIGHT", 4, 0)
 	local own = Button(win, "My gear", 78, function() bare = not bare PaintLook() Paint() end, "With or without what you are wearing under the look. With it on, \"Save\" keeps your gear as well, with the looks it is transmogrified to. (Those are read each time you open the transmogrifier's menu.)")
 	own:SetPoint("LEFT", clear, "RIGHT", 4, 0)
-	local ask = Button(win, "Suggest", 78, Suggest, "Whole looks that go together, in the grid. What is in the look at the left stays, and the rest is made to go with it; a look that is nearly whole gives others like it. The colours, the style and \"Collected\" or \"Not collected\" at the top are kept to. By name, from A to Z.")
+	local ask = Button(win, "Suggest", 78, Suggest, "Whole looks that go together, in the grid. What is in the look at the left stays, and the rest is made to go with it; a look that is nearly whole gives others like it. The colours, the style and \"Show Only Collected\" at the top are kept to. The sets made for your class come first, then the ones in the colours of your class and your people.")
 	ask:SetPoint("LEFT", own, "RIGHT", 4, 0)
 	local armed = Button(win, "Suggest weapons", 130, function() SuggestArms() end, "The look at the left with weapons that go with its colours, different ones in each picture. They are of the kinds you hold now: the look of a sword goes on a sword only. By name, from A to Z. For a look in the grid (a suggestion, or one you have saved): right-click it.")
 	armed:SetPoint("LEFT", ask, "RIGHT", 4, 0)
@@ -962,9 +969,11 @@ local function Create()
 		GameTooltip:Show()
 	end)
 	box:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	-- the ruleset's tick: under the two that follow
-	price:SetPoint("TOPLEFT", box, "TOPRIGHT", 12, -28)     -- (its lower edge level with that of "Find Vendor")
-	-- "Collected" and, under it, "Not collected" (with ShaggyTooltips, which knows what you have)
+	-- the ruleset's tick: under the one that follows
+	-- (right under "Show Only Collected"; in its place when that one is not there)
+	price:SetPoint("TOPLEFT", box, "TOPRIGHT", 12, rawget(_G, "ShaggyTooltips") and 2 or 24)
+	-- "Show Only Collected": only the looks you have, in the grid and in what is suggested; without the tick, every
+	-- look (with ShaggyTooltips, which knows what you have). Level with the row of buttons at the top.
 	if rawget(_G, "ShaggyTooltips") then
 		local function Tick(label, y, set)
 			local c = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
@@ -977,10 +986,7 @@ local function Create()
 			c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) page = 1 Filter() Paint() end)
 			return c
 		end
-		-- (one or the other: ticking one takes the tick off the other)
-		local have, new
-		have = Tick("Collected", 16, function(on) showHave = on if on then showNew = false new:SetChecked(false) end end)
-		new = Tick("Not collected", -6, function(on) showNew = on if on then showHave = false have:SetChecked(false) end end)
+		Tick("Show Only Collected", 24, function(on) showHave = on end)
 	end
 	-- the colour finder: a row of colours under the kind. Click one: only looks of that colour. Again: all.
 	local swatches = {}

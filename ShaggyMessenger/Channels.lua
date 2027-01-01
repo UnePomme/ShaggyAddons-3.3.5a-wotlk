@@ -5,8 +5,8 @@
 	and you can answer from the messenger. They come back after a /reload (or a log out and in within ten
 	minutes) and are let go of otherwise; the chat windows are not changed by this file.
 	The guild, party and raid tabs also give the list of who is there (online guild members, your group), and so do
-	the channels, with the Game Masters who are online at the top. The ShaggyGames channel, the place to find someone for
-	a game, is joined by itself (a setting).
+	the channels, with the Game Masters who are online at the top. The ShaggyAddons channel, which the Shaggy addons
+	share and where ShaggyGames players find each other, is joined by itself (a setting).
 ]]
 local SME = ShaggyMessenger
 if not SME or SME.ChatTabs then return end
@@ -20,11 +20,14 @@ local function ChannelKey(name)
 	local label = (name or ""):gsub("%s+%-.*$", "")
 	return "CH:" .. label:lower(), label
 end
--- The channel of ShaggyGames. That addon says hello in it with lines of its own ("SG HI ..."), which are never shown.
+-- The channel the Shaggy addons share. ShaggyGames says hello in it with lines of its own ("SG HI ..."), which are never
+-- shown (nor would another addon's be: two capital letters and a word in capitals). It was called ShaggyGames before.
 -- With its tab off it is left alone altogether: no tab, no history.
-local GAMES, GAMES_KEY = "ShaggyGames", "CH:shaggygames"
+local GAMES, GAMES_KEY = "ShaggyAddons", "CH:shaggyaddons"
+local OLD_GAMES, OLD_KEY = "ShaggyGames", "CH:shaggygames"
 -- (the channel of ShaggyAnalytics, in which nothing is said, never has one)
-local function Quiet(key) return key == "CH:shaggydata" or key == GAMES_KEY and not SME.DB().gamesTab end
+-- (nor do the made-up channels that hold a number while the channels are put in another order, further down)
+local function Quiet(key) return key == "CH:shaggydata" or key == OLD_KEY or key == GAMES_KEY and not SME.DB().gamesTab or key:find("^CH:smtmp%d+$") ~= nil end
 SME.chatUnread = {}        -- key -> lines not seen (guild, party and raid only: channels are too busy for that)
 local said = {}            -- "author\ntext" -> when (the same line again in a channel is left out)
 
@@ -210,7 +213,7 @@ local function KeyOf(name, where)
 	return (ChannelKey((n:gsub("^%d+%.%s*", ""))))
 end
 local function IsGames(name) return type(name) == "string" and KeyOf(name) == GAMES_KEY end
-function SME.IsGamesLine(msg) return type(msg) == "string" and msg:find("^SG %u+") ~= nil end
+function SME.IsGamesLine(msg) return type(msg) == "string" and msg:find("^S%u %u+") ~= nil end
 local function GamesNumber()
 	local id = GetChannelName(GAMES)
 	if id and id > 0 then return id end
@@ -396,23 +399,28 @@ ChannelRoster = function(key)
 end
 
 -- ------------------------------------------------------------------------------------------------
--- being in the ShaggyGames channel:
--- in it or not, as the setting says. Without ShaggyGames the messenger joins by itself, and leaves when the tab goes;
--- with it, that addon looks after the channel (its "Across the realm"). `picked`: the box was just ticked.
+-- being in the ShaggyAddons channel:
+-- in it or not, as the setting says. Every Shaggy addon with a use for the channel joins it by itself and says in a
+-- list they all write to (ShaggyAddonsChannel) that it is using it: it is only left when none of them is any more.
+-- With ShaggyGames there and its "Across the realm" off, the messenger does not join on its own account at login.
+-- `picked`: the box was just ticked.
 local gamesWas
 function SME.GamesTab(picked)
 	local want = SME.DB().gamesTab and On() and true or false
 	if want == gamesWas and not picked then return end
 	gamesWas = want
+	local reg = rawget(_G, "ShaggyAddonsChannel")
+	if type(reg) ~= "table" then reg = {} ShaggyAddonsChannel = reg end
 	local theirs = rawget(_G, "ShaggyGames") and type(ShaggyGamesDB) == "table"
+	if want and theirs and ShaggyGamesDB.lobby == false and not picked and not GamesNumber() then RosterChanged() return end
+	reg.ShaggyMessenger = want or nil
 	if want and not GamesNumber() then
-		if theirs and ShaggyGamesDB.lobby == false and not picked then return end
 		JoinTemporaryChannel(GAMES)
 		for i = 1, NUM_CHAT_WINDOWS or 7 do
 			local cf = _G["ChatFrame" .. i]
 			if cf and ChatFrame_RemoveChannel then ChatFrame_RemoveChannel(cf, GAMES) end
 		end
-	elseif not want and GamesNumber() and not (theirs and ShaggyGamesDB.lobby ~= false) then
+	elseif not want and GamesNumber() and not next(reg) then
 		LeaveChannelByName(GAMES)
 	end
 	RosterChanged()
@@ -431,7 +439,13 @@ tinsert(SME.onLogin, function()
 	end
 	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_LIST", HideList)
 	-- once the game's own channels have their numbers (and ShaggyGames has had its turn)
-	SME.After(12, function() SME.GamesTab() end)
+	SME.After(12, function()
+		-- (the channel it was before: left, and its tab forgotten)
+		local old = GetChannelName(OLD_GAMES)
+		if old and old > 0 and not (rawget(_G, "ShaggyGames") and rawget(_G, "ShaggyAddonsChannel") == nil) then LeaveChannelByName(OLD_GAMES) end
+		names[OLD_KEY], logs[OLD_KEY] = nil, nil
+		SME.GamesTab()
+	end)
 end)
 
 -- A server can say no to a channel for a reason this game has no words for (LookingForGroup for someone who is not
@@ -455,7 +469,7 @@ local function NoWords(self, event, what, _, _, where, _, _, _, _, channelName)
 end
 tinsert(SME.onLogin, function()
 	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", NoWords)
-	-- (settings of the channel order, which is no more)
+	-- (settings of an older way to order the channels, which is no more)
 	SME.DB().channelOrder, SME.Store().channelsSet = nil, nil
 end)
 
@@ -489,3 +503,327 @@ local function Changed() if SME.TabsChanged then pcall(SME.TabsChanged) end end
 for _, e in ipairs({ "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CHANNEL_UI_UPDATE", "GUILD_ROSTER_UPDATE", "CHAT_MSG_CHANNEL_NOTICE" }) do
 	SME.On(e, Changed)
 end
+
+-- ------------------------------------------------------------------------------------------------
+-- The order of the channels: drag a channel in the game's own chat settings (Global Channels) to give it another
+-- number. The game has no way to renumber a channel: a channel gets the lowest free number when it is joined. So the
+-- ones that move are left and joined again one after the other, lowest number first, with a made-up channel in every
+-- number that has to stay free (left again at the end). The chat windows they were shown in, and their colours, go
+-- with them. LookingForGroup is never moved: a server may only let you in while you are in the Dungeon Finder.
+-- ------------------------------------------------------------------------------------------------
+local FIXED = { lookingforgroup = true }
+local WAIT, GAP, SLOTS = 10, 1, 10            -- how long the server gets for an answer; between two asks; numbers there are
+local run                                      -- the reordering under way
+local runner = CreateFrame("Frame")
+runner:Hide()
+
+local function Joined()                        -- { { number, name }... } by number, and name (lower) -> number
+	local list, at = {}, {}
+	local t = { GetChannelList() }
+	for i = 1, #t, 2 do
+		if type(t[i]) == "number" and type(t[i + 1]) == "string" then
+			list[#list + 1] = { t[i], t[i + 1] }
+			at[t[i + 1]:lower()] = t[i]
+		end
+	end
+	table.sort(list, function(a, b) return a[1] < b[1] end)
+	return list, at
+end
+-- what was asked and what came of it, step by step: kept from the last time (ShaggyMessengerDB), to see afterwards
+-- why a server did not do as asked
+local function Note(text)
+	local r = run
+	if not r then return end
+	local list = Joined()
+	local now = {}
+	for _, c in ipairs(list) do now[#now + 1] = c[1] .. ":" .. c[2] end
+	r.log[#r.log + 1] = ("%.1f %s | %s"):format(GetTime() - r.t0, text, table.concat(now, " "))
+	if #r.log > 120 then tremove(r.log, 1) end
+end
+local function LowestFree(at)
+	local used = {}
+	for _, n in pairs(at) do used[n] = true end
+	for s = 1, SLOTS do if not used[s] then return s end end
+end
+
+local function Finish(why)
+	local r = run
+	Note("the end" .. (why and ": " .. why or ""))
+	SME.Store().orderLog = r.log
+	run = nil
+	SME.orderDone = GetTime()
+	runner:Hide()
+	local list, at = Joined()
+	for _, name in ipairs(r.temps) do if at[name:lower()] then LeaveChannelByName(name) end end
+	-- the chat windows each one was in, and its colour, at its new number
+	for _, m in ipairs(r.moved) do
+		local id = at[m.name:lower()]
+		if id then
+			for f = 1, NUM_CHAT_WINDOWS or 7 do
+				if m.frames[f] then AddChatWindowChannel(f, m.name) else RemoveChatWindowChannel(f, m.name) end
+			end
+			if m.r then
+				ChangeChatColor("CHANNEL" .. id, m.r, m.g, m.b)
+				if SetChatColorNameByClass then SetChatColorNameByClass("CHANNEL" .. id, m.byClass and true or false) end
+			end
+		end
+	end
+	for f = 1, NUM_CHAT_WINDOWS or 7 do
+		local cf = _G["ChatFrame" .. f]
+		if cf and ChatFrame_RegisterForChannels then ChatFrame_RegisterForChannels(cf, GetChatWindowChannels(f)) end
+	end
+	local lost, off = {}, {}
+	for _, m in ipairs(r.moved) do
+		local id = at[m.name:lower()]
+		if not id then lost[#lost + 1] = m.name elseif id ~= m.to then off[#off + 1] = m.name end
+	end
+	if #lost > 0 then SME.Print("the channels are in their new order, but the server did not let you back into: " .. table.concat(lost, ", ") .. ". Join it again with /join.")
+	elseif why then SME.Print("the channel order was not changed all the way: " .. why)
+	elseif #off > 0 then SME.Print("the channels were joined again, but not all got the number asked for: " .. table.concat(off, ", ") .. ".")
+	else SME.Print("the channels have their new numbers.") end
+	-- (the list in the chat settings, if it is still open)
+	SME.After(0.6, function()
+		local page = rawget(_G, "ChatConfigChannelSettings")
+		if page and page:IsVisible() then page:Hide() page:Show() end
+		RosterChanged()
+	end)
+end
+
+-- one thing at a time: what is asked of the server, and what must be so before the next
+local function Step()
+	local r = run
+	local _, at = Joined()
+	if r.waiting then
+		if r.waiting(at) then
+			r.waiting = nil
+			r.pause = GAP
+			-- (did it get the number it was to get? If not, this game does not hand out the lowest free number, or the
+			-- server let something through late: no more made-up channels then, the rest is joined as it comes)
+			local asked = r.asked
+			r.asked = nil
+			if asked then
+				local got = at[asked.name:lower()]
+				Note("in: " .. asked.name .. " at " .. tostring(got) .. ", expected " .. asked.want)
+				if got ~= asked.want and not r.plain then r.plain = true Note("plain from here") end
+			else Note("left") end
+		elseif GetTime() > r.until_ then
+			-- (no answer for a channel to join: it is given up, and the rest is joined without made-up channels, since
+			-- the numbers can no longer be counted on)
+			if r.asked then
+				Note("no answer: " .. r.asked.name)
+				if r.joining then r.joining.gone = true end
+				r.joining, r.asked, r.waiting = nil, nil, nil
+				r.plain = true
+			else Finish("the server did not answer.") end
+		end
+		return
+	end
+	-- (plain: the made-up channels go first, so that they hold no numbers)
+	if r.plain and not r.cleared then
+		r.cleared = true
+		local some = false
+		for _, name in ipairs(r.temps) do if at[name:lower()] then LeaveChannelByName(name) some = true end end
+		if some then
+			r.waiting = function(now) for _, name in ipairs(r.temps) do if now[name:lower()] then return false end end return true end
+			r.until_ = GetTime() + WAIT
+			return
+		end
+	end
+	if r.leave then
+		for _, m in ipairs(r.moved) do if at[m.name:lower()] then LeaveChannelByName(m.name) end end
+		r.leave = nil
+		Note("leaving")
+		r.waiting = function(now) for _, m in ipairs(r.moved) do if now[m.name:lower()] then return false end end return true end
+		r.until_ = GetTime() + WAIT
+		return
+	end
+	-- the next one to join: the one with the lowest number to get
+	local nextOne
+	for _, m in ipairs(r.moved) do
+		if not m.done and not m.gone and (not nextOne or m.to < nextOne.to) then nextOne = m end
+	end
+	if not nextOne then Finish() return end
+	local free = LowestFree(at)
+	if not free then Finish("there is no free channel number.") return end
+	if free < nextOne.to and not r.plain then
+		-- (a number that stays free, or belongs to one further down: a made-up channel holds it for now)
+		local name = "smtmp" .. math.random(100000, 999999)
+		r.temps[#r.temps + 1] = name
+		Note("ask: " .. name .. " for " .. free)
+		JoinTemporaryChannel(name)
+		r.waiting = function(now) return now[name:lower()] ~= nil end
+		r.joining = nil
+		r.asked = { name = name, want = free }
+	else
+		local first
+		for f = 1, NUM_CHAT_WINDOWS or 7 do if nextOne.frames[f] then first = f break end end
+		Note("ask: " .. nextOne.name .. " for " .. nextOne.to .. " (lowest free " .. free .. ")")
+		if first then JoinPermanentChannel(nextOne.name, nil, first) else JoinTemporaryChannel(nextOne.name) end
+		nextOne.done = true
+		r.joining = nextOne
+		r.asked = { name = nextOne.name, want = free }
+		r.waiting = function(now) return now[nextOne.name:lower()] ~= nil end
+	end
+	r.until_ = GetTime() + WAIT
+end
+runner:SetScript("OnUpdate", function(self, e)
+	if not run then self:Hide() return end
+	run.pause = (run.pause or 0) - e
+	if run.pause > 0 then return end
+	run.pause = 0.1
+	local ok, err = pcall(Step)
+	if not ok then
+		if run then Finish("something went wrong.") end
+		geterrorhandler()(err)
+	end
+end)
+-- (what the game says of all the leaving and joining is not news)
+local function HideRun() if run or (SME.orderDone and GetTime() - SME.orderDone < 2) then return true end end
+
+-- order: the names of the channels as they are to be numbered, first to last. The numbers in use stay the ones in
+-- use (a number that is free now, like Trade's outside of a city, stays free); a channel in FIXED keeps its own.
+local function Plan(order)
+	local list, at = Joined()
+	local slots, names = {}, {}
+	for _, c in ipairs(list) do if not FIXED[c[2]:lower()] then slots[#slots + 1] = c[1] end end
+	for _, name in ipairs(order) do if at[name:lower()] and not FIXED[name:lower()] then names[#names + 1] = name end end
+	if #names ~= #slots then return nil end
+	local moved = {}
+	for k, name in ipairs(names) do
+		local from = at[name:lower()]
+		if from ~= slots[k] then
+			local info = ChatTypeInfo and ChatTypeInfo["CHANNEL" .. from]
+			local m = { name = name, from = from, to = slots[k], frames = {}, r = info and info.r, g = info and info.g, b = info and info.b, byClass = info and info.colorNameByClass }
+			for f = 1, NUM_CHAT_WINDOWS or 7 do
+				local t = { GetChatWindowChannels(f) }
+				for i = 1, #t, 2 do if type(t[i]) == "string" and t[i]:lower() == name:lower() then m.frames[f] = true end end
+			end
+			moved[#moved + 1] = m
+		end
+	end
+	return moved
+end
+
+StaticPopupDialogs["SHAGGYMESSENGER_ORDER"] = {
+	text = "%s", button1 = ACCEPT or "Accept", button2 = CANCEL or "Cancel", timeout = 0, whileDead = 1, hideOnEscape = 1,
+	OnAccept = function(self, order)
+		if run then return end
+		local moved = Plan(order)
+		if not moved or #moved == 0 then return end
+		run = { moved = moved, temps = {}, leave = true, pause = 0, log = {}, t0 = GetTime() }
+		for _, m in ipairs(moved) do Note(("plan: %s %d -> %d"):format(m.name, m.from, m.to)) end
+		runner:Show()
+	end,
+}
+function SME.ChannelOrder(order)
+	if run then SME.Print("the channels are being renumbered already.") return end
+	local moved = Plan(order)
+	if not moved then return end
+	if #moved == 0 then SME.Print("nothing changes: LookingForGroup keeps its number, and the others are in that order already.") return end
+	table.sort(moved, function(a, b) return a.to < b.to end)
+	local lines = {}
+	for _, m in ipairs(moved) do lines[#lines + 1] = ("%d. %s  (was %d)"):format(m.to, m.name, m.from) end
+	local dialog = StaticPopup_Show("SHAGGYMESSENGER_ORDER", "New channel numbers:\n\n" .. table.concat(lines, "\n")
+		.. "\n\nThese channels are left and joined again, which others in them may see. A channel with a password is not joined again, and one you own gets another owner.")
+	if dialog then dialog.data = order end
+end
+
+-- the handles in the chat settings: one over each channel's name, to drag it by
+local handles, marker = {}, nil
+local function Row(i) return rawget(_G, "ChatConfigChannelSettingsLeftCheckBox" .. i) end
+local function Gap()                         -- after how many rows the mouse is
+	local _, y = GetCursorPosition()
+	local n, count = 0, 0
+	for i = 1, 20 do
+		local row = Row(i)
+		if not (row and row:IsShown() and row:GetTop()) then break end
+		count = i
+		local s = row:GetEffectiveScale()
+		if y < (row:GetTop() + row:GetBottom()) / 2 * s then n = i end
+	end
+	return n, count
+end
+local function SyncHandles()
+	local box = rawget(_G, "ChatConfigChannelSettingsLeft")
+	if not box then return end
+	local list = Joined()
+	for i = 1, math.max(#list, #handles) do
+		local row, h = Row(i), handles[i]
+		if i <= #list and row and row:IsShown() then
+			if not h then
+				h = CreateFrame("Button", nil, box)
+				local hi = h:CreateTexture(nil, "HIGHLIGHT")
+				hi:SetAllPoints()
+				hi:SetTexture(1, 0.82, 0, 0.12)
+				h:RegisterForDrag("LeftButton")
+				h:RegisterForClicks("LeftButtonUp")
+				h:SetScript("OnEnter", function(self)
+					GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+					GameTooltip:SetText(self.fixed and "This channel keeps its number" or "Drag to give this channel another number")
+					GameTooltip:AddLine(self.fixed and "A server may only let you into it while you are in the Dungeon Finder, so it is not left and joined again."
+						or "You are asked before anything is changed.", 1, 1, 1, true)
+					GameTooltip:Show()
+				end)
+				h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+				-- (a click on the name still ticks the box, as it did)
+				h:SetScript("OnClick", function(self)
+					local check = rawget(_G, "ChatConfigChannelSettingsLeftCheckBox" .. self.i .. "Check")
+					if check and check.Click then check:Click() end
+				end)
+				h:SetScript("OnDragStart", function(self)
+					if self.fixed or run then return end
+					self.dragging = true
+					self:LockHighlight()
+					if not marker then
+						marker = CreateFrame("Frame", nil, box)
+						marker:SetFrameLevel(box:GetFrameLevel() + 20)
+						marker:SetHeight(2)
+						local t = marker:CreateTexture(nil, "OVERLAY")
+						t:SetAllPoints()
+						t:SetTexture(1, 0.82, 0, 1)
+					end
+					marker:SetScript("OnUpdate", function(m)
+						local g, count = Gap()
+						local at = Row(g == 0 and 1 or g)
+						if not at or count == 0 then return end
+						m:ClearAllPoints()
+						if g == 0 then m:SetPoint("BOTTOMLEFT", at, "TOPLEFT", 0, 0) m:SetPoint("BOTTOMRIGHT", at, "TOPRIGHT", 0, 0)
+						else m:SetPoint("TOPLEFT", at, "BOTTOMLEFT", 0, 0) m:SetPoint("TOPRIGHT", at, "BOTTOMRIGHT", 0, 0) end
+					end)
+					marker:Show()
+				end)
+				h:SetScript("OnDragStop", function(self)
+					if not self.dragging then return end
+					self.dragging = nil
+					self:UnlockHighlight()
+					if marker then marker:Hide() end
+					local g = Gap()
+					local from = self.i
+					if g == from or g == from - 1 then return end          -- (dropped where it was)
+					local now, order = Joined(), {}
+					for k, c in ipairs(now) do if k ~= from then order[#order + 1] = c[2] end end
+					tinsert(order, g < from and g + 1 or g, now[from][2])
+					SME.ChannelOrder(order)
+				end)
+				handles[i] = h
+			end
+			h.i, h.fixed = i, FIXED[list[i][2]:lower()] or false
+			h:ClearAllPoints()
+			h:SetPoint("TOPLEFT", row, "TOPLEFT", 26, 0)
+			h:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 26, 0)
+			h:SetWidth(160)
+			h:SetFrameLevel(row:GetFrameLevel() + 6)
+			h:Show()
+		elseif h then h:Hide() end
+	end
+end
+-- (what the server says meanwhile goes into the notes)
+SME.On("CHAT_MSG_CHANNEL_NOTICE", function(what, _, _, where, _, _, _, number, channelName)
+	if run then Note("server: " .. tostring(what) .. " " .. tostring(number) .. " " .. tostring(channelName ~= "" and channelName or where)) end
+end)
+tinsert(SME.onLogin, function()
+	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", HideRun)
+	if rawget(_G, "CreateChatChannelList") then hooksecurefunc("CreateChatChannelList", function() SME.After(0.05, SyncHandles) end) end
+	local page = rawget(_G, "ChatConfigChannelSettings")
+	if page then page:HookScript("OnShow", function() SME.After(0.05, SyncHandles) end) end
+end)

@@ -71,6 +71,44 @@ function SB.Money(c)
 end
 
 function SB.Me() return UnitName("player") or "?" end
+
+-- ------------------------------------------------------------------------------------------------
+-- where the windows sit and how big they are: each character has its own. The settings keep the ones in use;
+-- they are put aside under the character's name, and taken from there when the character comes in. A character
+-- seen for the first time starts with what was in use last.
+-- ------------------------------------------------------------------------------------------------
+local LAYOUT = { "columns", "bankColumns", "guildColumns", "size", "bankSize", "guildSize" }
+local function Pairs(t)
+	if type(t) ~= "table" then return nil end
+	local out = {}
+	for kind, v in pairs(t) do
+		if type(v) == "table" then out[kind] = { v[1], v[2] } end
+	end
+	return out
+end
+local function LayoutKey() return (GetRealmName() or "?") .. " - " .. SB.Me() end
+
+function SB.KeepLayout()
+	if not SB.layoutOn then return end
+	local db = SB.DB()
+	db.layouts = type(db.layouts) == "table" and db.layouts or {}
+	local l = { pos = Pairs(db.pos), free = Pairs(db.free) }
+	for _, k in ipairs(LAYOUT) do l[k] = db[k] end
+	db.layouts[LayoutKey()] = l
+end
+
+function SB.LoadLayout()
+	local db = SB.DB()
+	local l = type(db.layouts) == "table" and db.layouts[LayoutKey()]
+	if type(l) == "table" then
+		for _, k in ipairs(LAYOUT) do
+			if type(l[k]) == "number" then db[k] = l[k] end
+		end
+		db.pos, db.free = Pairs(l.pos), Pairs(l.free)
+	end
+	SB.layoutOn = true
+	SB.KeepLayout()
+end
 function SB.ItemID(link) return link and tonumber(link:match("item:(%d+)")) end
 
 -- ------------------------------------------------------------------------------------------------
@@ -198,9 +236,11 @@ end)
 SB.atBank = false
 SB.On("PLAYER_LOGIN", function()
 	SB.DB()
+	SB.LoadLayout()
 	SB.SaveAll(false)
 	if SB.Hook then SB.Hook() end
 end)
+SB.On("PLAYER_LOGOUT", function() SB.KeepLayout() end)
 SB.On("BAG_UPDATE", function(bag)
 	if bag and bag >= -2 then
 		if bag >= 0 and bag <= 4 or bag == -2 or SB.atBank then SB.SaveBag(bag) end

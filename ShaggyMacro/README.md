@@ -1,4 +1,4 @@
-# ShaggyMacro 1.57
+# ShaggyMacro 1.59
 
 Long macros and one-button sequences for World of Warcraft 3.3.5a (Wrath of the Lich King).
 

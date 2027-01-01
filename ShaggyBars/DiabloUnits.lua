@@ -24,7 +24,10 @@ local floor, abs, sqrt, max, min = math.floor, math.abs, math.sqrt, math.max, ma
 -- fonts (DiabolicUI's own font objects only exist while the full module is on)
 local function Font(name, size, flags)
 	local f = CreateFont(name)
-	f:SetFont(FONTS .. "ShaggyReliquary.ttf", size, flags or "OUTLINE")
+	f:SetFont(ShaggyBars.fontNow or (FONTS .. "ReliquaryWorn.ttf"), size, flags or "OUTLINE")
+	-- (a font file that is new since the game started cannot be read until it is started again: text without a font
+	-- throws "Font not set" every time it is written, so the game's own font stands in until then)
+	if not f:GetFont() then f:SetFont(STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]], size, flags or "OUTLINE") end
 	f:SetShadowOffset(1, -1)
 	f:SetShadowColor(0, 0, 0, .75)
 	return f
@@ -237,13 +240,10 @@ function OrbsMod:OnEnable()
 		local ev = CreateFrame("Frame")
 		self.events = ev
 		ev:SetScript("OnEvent", function(_, event, unit) OrbsMod:OnEvent(event, unit) end)
-		-- ShaggyAIO: the client sends health/power events in bursts, so also read the values ~20 times a
-		-- second (like Blizzard's own player frame) and redraw only when a number changed
-		local wait, lastHP, lastPW, lastU = 0
-		ev.poll = function(_, elapsed)
-			wait = wait + elapsed
-			if wait < .05 then return end
-			wait = 0
+		-- ShaggyAIO: the client sends health/power events in bursts, so the values are also read in every frame
+		-- (like Blizzard's own player frame) and redrawn only when a number changed
+		local lastHP, lastPW, lastU
+		ev.poll = function()
 			local u = UnitToShow()
 			local hp, pw = UnitHealth(u), UnitPower(u)
 			if hp ~= lastHP or pw ~= lastPW or u ~= lastU then
@@ -594,7 +594,7 @@ function NPCMod:OnEnable()
 		-- debuff (and optional buff) icons, under the level / rank line
 		bar.auras = CreateFrame("Frame", nil, u)
 		bar.auras:SetWidth(346) bar.auras:SetHeight(AURA_SIZE)
-		bar.auras:SetPoint("TOP", bar.rank, "BOTTOM", 0, -6)
+		bar.auras:SetPoint("TOP", bar.rank, "BOTTOM", 0, -4)
 
 		u:SetScript("OnEnter", function(self)
 			bar.highlight:Show()
@@ -610,6 +610,16 @@ function NPCMod:OnEnable()
 			-- (this one comes many times in a fight: only the percentage changes)
 			if event == "UNIT_THREAT_LIST_UPDATE" then NPCMod:Threat() return end
 			NPCMod:Update()
+		end)
+		-- (the game's word of a change comes in bursts: life and power are read in every frame as well, and the bar is
+		-- drawn again only when a number is another)
+		ev:SetScript("OnUpdate", function(self)
+			if not NPCMod:IsEnabled() or not UnitExists("target") then return end
+			local hp, pw = UnitHealth("target"), UnitPower("target")
+			if hp ~= self.hp or pw ~= self.pw then
+				self.hp, self.pw = hp, pw
+				NPCMod:Update()
+			end
 		end)
 		self.events = ev
 	end
@@ -711,11 +721,17 @@ function NPCMod:Update()
 	local level = UnitLevel("target")
 	bar.name:SetText(UnitName("target") or "")
 	local rank = boss and "Boss" or RANK[class]
-	local text = (level and level > 0) and ("Level " .. level) or ""
+	local text = ""
+	if level and level > 0 then
+		-- the number in the colour of how hard it is for you, as quests have it: grey, green, yellow, orange, red
+		local k = (GetQuestDifficultyColor or GetDifficultyColor)(level)
+		text = ("Level |cff%02x%02x%02x%d|r"):format((k and k.r or 1) * 255, (k and k.g or 1) * 255, (k and k.b or 1) * 255, level)
+	end
 	if rank then text = (text ~= "" and (text .. "  ") or "") .. rank end
 	bar.rank:SetText(text)
 	bar.rank:ClearAllPoints()
-	bar.rank:SetPoint("TOP", bar.unit, "TOP", 0, ((boss or key == "elite_double") and -72 or -56) + (double and 0 or 12))
+	-- (close under the frame: its lower edge is 40 down with a power bar, 26 without; the boss frames reach lower)
+	bar.rank:SetPoint("TOP", bar.unit, "TOP", 0, ((boss or key == "elite_double") and -60 or -44) + (double and 0 or 14))
 	UpdateAuras(bar, c)
 end
 
@@ -787,7 +803,8 @@ end
 
 
 ------------------------------------------------------------------------
--- Diablo Menu Bar: DiabolicUI's big menu buttons; pick which ones you want (every icon in its icon sheet is used)
+-- Diablo Button Bar: DiabolicUI's big menu buttons; pick which ones you want (every icon in its icon sheet is used).
+-- Saved under "DiabloMenu", as it always was.
 ------------------------------------------------------------------------
 local BTN_W, BTN_H, BTN_PAD = 61, 55, 3
 local ICONS = TEX .. "DiabolicUI_40x40_MenuIconGrid"
@@ -843,11 +860,11 @@ end
 
 -- every button the bar can show, in the order they are laid out
 local MENU_BUTTONS = {
-	{ key = "bag", icon = "bag", name = "Bags", desc = "Open or close all your bags",
+	{ key = "bag", icon = "bag", name = "Bags", desc = "Open or close all your bags. Your free slots are on it: white, gold at five or fewer, red when full.",
 		click = function() if ToggleAllBags then ToggleAllBags() else OpenAllBags() end end },
 	{ key = "character", icon = "character", name = "Character", desc = "Character sheet",
 		click = function() ToggleCharacter("PaperDollFrame") end },
-	{ key = "pets", icon = "mount", name = "Pets & Mounts", desc = "Your companions and mounts",
+	{ key = "pets", icon = "mount", name = "Pets & Mounts", short = "Pets, mounts", desc = "Your companions and mounts",
 		click = function() ToggleCharacter("PetPaperDollFrame") end },
 	{ key = "spellbook", icon = "spellbook", name = "Spellbook", desc = "Spellbook and abilities",
 		click = function() ToggleSpellBook(BOOKTYPE_SPELL) end },
@@ -863,28 +880,28 @@ local MENU_BUTTONS = {
 		click = function() ToggleFriendsFrame(3) end },
 	{ key = "raid", icon = "raid", name = "Raid", desc = "Raid window",
 		click = function() ToggleFriendsFrame(5) end },
-	{ key = "lfg", icon = "encounterjournal", name = "Dungeon Finder", desc = "Look for a dungeon group",
+	{ key = "lfg", icon = "encounterjournal", name = "Dungeon Finder", short = "Dungeons", desc = "Look for a dungeon group",
 		click = function() if ToggleLFDParentFrame then ToggleLFDParentFrame() end end },
 	{ key = "pvp", icon = function() local f = UnitFactionGroup("player") return (f == "Horde" and "horde") or (f == "Alliance" and "alliance") or "neutral" end,
-		name = "Player vs. Player", desc = "Honor, arena teams and battlegrounds",
+		name = "Player vs. Player", short = "PvP", desc = "Honor, arena teams and battlegrounds",
 		click = function() TogglePVPFrame() end },
 	{ key = "worldmap", icon = "worldmap", name = "World Map", desc = "The world map",
 		click = function() ToggleFrame(WorldMapFrame) end },
 	{ key = "mail", icon = "mail", name = "Calendar", desc = "Events and holidays (mail icon from the DiabolicUI set)",
 		click = function() if Calendar_Toggle then Calendar_Toggle() else LoadAddOn("Blizzard_Calendar") if Calendar_Toggle then Calendar_Toggle() end end end },
 	{ key = "chat", icon = "chat", name = "Chat", desc = "Start typing in chat",
-		click = function() OpenAllBags() end },
+		click = function() if ChatFrame_OpenChat then ChatFrame_OpenChat("") end end },
 	{ key = "help", icon = "bug", name = "Help", desc = "Customer support and bug reports",
 		click = function() ToggleHelpFrame() end },
-	{ key = "options", icon = "cog", name = "Interface Options", desc = "The game's interface and addon settings",
+	{ key = "options", icon = "cog", name = "Interface Options", short = "Interface", tools = true, desc = "The game's interface and addon settings",
 		click = function() if InterfaceOptionsFrame:IsShown() then HideUIPanel(InterfaceOptionsFrame) else ShowUIPanel(InterfaceOptionsFrame) end end },
-	{ key = "bartender", icon = "cogs", name = "Action bar settings", desc = "ShaggyBars settings (Diablo bar, orbs, layouts, this bar)",
+	{ key = "bartender", icon = "cogs", name = "Action bar settings", short = "Bar settings", tools = true, desc = "ShaggyBars settings (Diablo bar, orbs, layouts, this bar)",
 		click = function() if Bartender4.ChatCommand then Bartender4:ChatCommand("") end end },
 	{ key = "lock", icon = function() return Bartender4.Locked and "locked" or "unlocked" end,
-		name = "Lock / unlock bars", desc = "Unlock to move the bars, lock when done",
+		name = "Lock / unlock bars", short = "Lock bars", tools = true, desc = "Unlock to move the bars, lock when done",
 		click = function() if not InCombat() then Bartender4:ToggleLock() end end },
 	{ key = "layout", icon = function() local a = DiabloArt() return LAYOUT_ICON[a and a.db.profile.layout or "ONE"] or "bars" end,
-		name = "Diablo art layout", desc = function() local a = DiabloArt() return "Switch the Diablo bar to the next layout (now: " .. (LAYOUT_NAME[a and a.db.profile.layout or "ONE"] or "?") .. ")" end,
+		name = "Diablo art layout", short = "Bar layout", tools = true, desc = function() local a = DiabloArt() return "Switch the Diablo bar to the next layout (now: " .. (LAYOUT_NAME[a and a.db.profile.layout or "ONE"] or "?") .. ")" end,
 		click = function()
 			local a = DiabloArt()
 			if not a or InCombat() then return end
@@ -893,9 +910,9 @@ local MENU_BUTTONS = {
 			a:ApplyConfig()
 			a:FitActionBars()
 		end },
-	{ key = "sidebar1", icon = "onesidebar", name = "Side bar 1", desc = "Show or hide action bar 4",
+	{ key = "sidebar1", icon = "onesidebar", name = "Side bar 1", tools = true, desc = "Show or hide action bar 4",
 		click = function() SideBar(4) end },
-	{ key = "sidebar2", icon = "twosidebars", name = "Side bar 2", desc = "Show or hide action bar 5",
+	{ key = "sidebar2", icon = "twosidebars", name = "Side bar 2", tools = true, desc = "Show or hide action bar 5",
 		click = function() SideBar(5) end },
 	{ key = "mainmenu", icon = "mainmenu", name = "Menu", desc = "A list of all the game windows and the game menu",
 		click = function(self) MicroMenu(self) end },
@@ -912,7 +929,35 @@ local menuDefaults = { profile = Bartender4:Merge({
 local MenuMod = Bartender4:NewModule("DiabloMenu")
 local MenuBar = setmetatable({}, { __index = Bar })
 
+-- For a short while the bag button was a bar of its own ("DiabloBag"). Where that was set up, the button comes back
+-- to this bar (ticked if that bar was on), this bar goes back to where it stood, and those settings go.
+local function BagBack()
+	local c = ShaggyBars.Char and ShaggyBars.Char()
+	local mods = c and type(c.mods) == "table" and c.mods
+	local bag = mods and mods.DiabloBag
+	if type(bag) ~= "table" then return end
+	mods.DiabloBag = nil
+	local p = mods.DiabloMenu
+	if type(p) ~= "table" or type(p.buttons) ~= "table" or p.buttons.bag ~= nil then return end
+	p.buttons.bag = bag.enabled and true or false
+	local at = p.position
+	if not p.buttons.bag or type(at) ~= "table" or not at.x or not at.y then return end
+	local left = 0
+	for _, d in ipairs(MENU_BUTTONS) do if d.key ~= "bag" and p.buttons[d.key] then left = left + 1 end end
+	local s, per = at.scale or 1, p.perRow or 12
+	local function Box(n)
+		n = math.max(n, 1)
+		local row = math.max(1, math.min(per, n))
+		return row * BTN_W + (row - 1) * BTN_PAD, math.ceil(n / row)
+	end
+	local w0, rows0 = Box(left + 1)
+	local w1, rows1 = Box(left)
+	at.x = at.x - (w0 - w1) * s
+	at.y = at.y + (rows0 - rows1) * (BTN_H + 10) * s
+end
+
 function MenuMod:OnInitialize()
+	BagBack()
 	self.db = Bartender4.db:RegisterNamespace("DiabloMenu", menuDefaults)
 	self:SetEnabledState(self.db.profile.enabled)
 end
@@ -988,7 +1033,7 @@ end
 
 function MenuMod:OnEnable()
 	if not self.bar then
-		local bar = setmetatable(Bartender4.Bar:Create("DiabloMenu", self.db.profile, "Diablo Menu"), { __index = MenuBar })
+		local bar = setmetatable(Bartender4.Bar:Create("DiabloMenu", self.db.profile, "Diablo Button Bar"), { __index = MenuBar })
 		self.bar = bar
 		bar.menuButtons = {}
 		for _, def in ipairs(MENU_BUTTONS) do bar.menuButtons[#bar.menuButtons + 1] = NewButton(bar, def) end
@@ -1072,53 +1117,54 @@ function MenuMod:SetupOptions()
 			desc = "Show DiabolicUI's big menu buttons",
 			get = function() return self.db.profile.enabled end, set = "ToggleModule", handler = self,
 		}
-		local buttons = {
-			type = "group", name = "Buttons", order = 2,
-			args = {
-				desc = { type = "description", order = 0, name = "Tick the buttons you want on the bar. They are laid out in this order." },
-				all = { type = "execute", order = 1, name = "All", width = "half",
-					func = function() for _, d in ipairs(MENU_BUTTONS) do self.db.profile.buttons[d.key] = true end MenuMod:ApplyConfig() end },
-				none = { type = "execute", order = 2, name = "None", width = "half",
-					func = function() for _, d in ipairs(MENU_BUTTONS) do self.db.profile.buttons[d.key] = false end MenuMod:ApplyConfig() end },
-			},
-		}
-		for i, d in ipairs(MENU_BUTTONS) do
-			local key = d.key
-			buttons.args[key] = {
-				type = "toggle", order = 10 + i, name = d.name,
-				desc = type(d.desc) == "string" and d.desc or nil,
-				get = function() return self.db.profile.buttons[key] end,
-				set = function(info, val) self.db.profile.buttons[key] = val; MenuMod:ApplyConfig() end,
-			}
+		-- the ticks, two side by side: the game's windows first, then what belongs to the bars
+		local function Ticks(tools, first)
+			local args = {}
+			for i, d in ipairs(MENU_BUTTONS) do
+				local key = d.key
+				if (d.tools or false) == tools then
+					args[key] = {
+						type = "toggle", order = first + i, name = d.short or d.name, width = "half",
+						desc = type(d.desc) == "string" and d.desc or d.name,
+						get = function() return self.db.profile.buttons[key] end,
+						set = function(info, val) self.db.profile.buttons[key] = val; MenuMod:ApplyConfig() end,
+					}
+				end
+			end
+			return args
+		end
+		local function All(on)
+			return function() for _, d in ipairs(MENU_BUTTONS) do self.db.profile.buttons[d.key] = on end MenuMod:ApplyConfig() end
 		end
 		self.optionstable = {
 			general = {
 				type = "group", name = "General Settings", cmdInline = true, order = 1,
 				args = {
 					enabled = enabled,
-					scale = { type = "range", order = 4, name = "Scale", desc = "Size of the menu buttons",
-						min = .4, max = 2, step = .01, bigStep = .05, isPercent = true,
-						get = function() return MenuMod.bar and MenuMod.bar:GetConfigScale() or 1 end,
-						set = function(info, val) if MenuMod.bar then MenuMod.bar:SetConfigScale(val) end end },
-					perRow = { type = "range", order = 5, name = "Buttons per row", min = 1, max = 23, step = 1,
+					perRow = { type = "range", order = 5, name = "Buttons in a row", min = 1, max = 23, step = 1,
 						get = function() return self.db.profile.perRow end,
 						set = function(info, val) self.db.profile.perRow = val; MenuMod:ApplyConfig() end },
-					hideBartenderMenus = { type = "toggle", order = 10, name = "Hide Bartender bag bar and micro menu",
-						desc = "These buttons do the same job, so the small bag bar and micro menu can go",
+					hideBartenderMenus = { type = "toggle", order = 10, name = "Hide the small bag bar and micro menu",
+						desc = "The big buttons do the same job, so ShaggyBars' small bag bar and micro menu can go.",
 						get = function() return self.db.profile.hideBartenderMenus end,
 						set = function(info, val) self.db.profile.hideBartenderMenus = val; MenuMod:HideBartenderMenus(val) end },
-					note = { type = "description", order = 20,
-						name = "Pick the buttons on the Buttons tab. Unlock the bars (/sbars) to move the bar." },
 				},
 			},
-			buttons = buttons,
+			windows = { type = "group", name = "Buttons for the game's windows", inline = true, order = 2, args = Ticks(false, 10) },
+			tools = { type = "group", name = "Buttons for the bars", inline = true, order = 3, args = Ticks(true, 10) },
+			every = {
+				type = "group", name = "All at once", inline = true, order = 4,
+				args = {
+					all = { type = "execute", order = 1, name = "Tick all", func = All(true) },
+					none = { type = "execute", order = 2, name = "Tick none", func = All(false) },
+				},
+			},
 			-- the standard Bartender "Positioning" tab: anchor, exact X / Y, centre buttons, reset
 			position = Bartender4.Bar.prototype:GetOptionObject().table.position,
 		}
 		self.disabledoptions = { general = { type = "group", name = "General Settings", cmdInline = true, order = 1, args = { enabled = enabled } } }
-		self.options = { order = 105, type = "group", name = "Diablo Menu", desc = "Diablo-style menu buttons (DiabolicUI artwork)", childGroups = "tab" }
+		self.options = { order = 105, type = "group", name = "Diablo Button Bar", desc = "Diablo-style menu buttons (DiabolicUI artwork)", childGroups = "tab" }
 		Bartender4:RegisterBarOptions("DiabloMenu", self.options)
 	end
 	self.options.args = self:IsEnabled() and self.optionstable or self.disabledoptions
 end
-

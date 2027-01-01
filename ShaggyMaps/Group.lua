@@ -138,23 +138,22 @@ local function Me(on)
 		me.point = me:CreateTexture(nil, "OVERLAY")
 		me.point:SetTexture([[Interface\Minimap\Rotating-MinimapGroupArrow]])
 	end
+	local wide = 11.2 * SM.Size("group")
+	-- (on a minimap that turns, you always look up)
+	local a = turns and 0 or GetPlayerFacing() or 0
+	-- (this runs in every frame: while you neither turn nor change the size, there is nothing to do)
+	if me.a == a and me.wide == wide and me:IsShown() then return end
+	me.a, me.wide = a, wide
 	local _, class = UnitClass("player")
 	local k = class and RAID_CLASS_COLORS[class]
 	me.tex:SetVertexColor(k and k.r or 1, k and k.g or 1, k and k.b or 1)
-	local wide = 11.2 * SM.Size("group")
 	me:SetWidth(wide) me:SetHeight(wide)
-	-- (on a minimap that turns, you always look up)
-	local a = turns and 0 or GetPlayerFacing() or 0
 	local s, c = sin(a), cos(a)
 	me.point:SetWidth(wide * 1.3) me.point:SetHeight(wide * 1.3)
 	me.point:SetPoint("CENTER", -s * wide * 0.62, c * wide * 0.62)
 	-- the picture turned: where each corner takes it from
-	local function At(x, y) return 0.5 + x * c - y * s, 0.5 + x * s + y * c end
-	local x1, y1 = At(-0.5, -0.5)
-	local x2, y2 = At(-0.5, 0.5)
-	local x3, y3 = At(0.5, -0.5)
-	local x4, y4 = At(0.5, 0.5)
-	me.point:SetTexCoord(x1, y1, x2, y2, x3, y3, x4, y4)
+	local hc, hs = c / 2, s / 2
+	me.point:SetTexCoord(0.5 - hc + hs, 0.5 - hs - hc, 0.5 - hc - hs, 0.5 - hs + hc, 0.5 + hc + hs, 0.5 + hs - hc, 0.5 + hc - hs, 0.5 + hs + hc)
 	me:Show()
 end
 frame:SetScript("OnUpdate", function()

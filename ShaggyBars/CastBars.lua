@@ -20,7 +20,9 @@ local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local SPARK = MEDIA .. [[statusbars\DiabolicUI_StatusBar_128x128_Spark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f end)
 
 local COLORS = {
 	cast = { 1, 0.68, 0.1 }, channel = { 0.35, 0.8, 0.3 }, locked = { 0.55, 0.55, 0.55 },

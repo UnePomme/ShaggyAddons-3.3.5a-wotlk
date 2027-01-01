@@ -1,4 +1,4 @@
-# ShaggyBuffs 1.33
+# ShaggyBuffs 1.35
 
 Paladin blessings for a group, in place of PallyPower. `/sbuffs` (or `/shaggybuffs`) opens the assignments.
 

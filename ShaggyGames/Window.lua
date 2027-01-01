@@ -320,7 +320,7 @@ local function Create()
 	local again = Button(win, "Refresh", 106, function() SG.Hello(true) end,
 		"Asks who is there: your guild, your group, your friends and (if ticked below) the realm.")
 	again:SetPoint("LEFT", inviteBtn, "RIGHT", 4, 0)
-	Check(12, 54, "lobby", "Across the realm", "Finds players with ShaggyGames who are not in your guild, group or friends list. It joins a chat channel called ShaggyGames to do it (nothing of it shows in your chat).", function() SG.Lobby() Players() end)
+	Check(12, 54, "lobby", "Across the realm", "Finds players with ShaggyGames who are not in your guild, group or friends list. It joins the chat channel the Shaggy addons share, ShaggyAddons, to do it (nothing of it shows in your chat).", function() SG.Lobby() Players() end)
 	Check(12, 34, "invites", "Take invitations", "Others may invite you to a game. Never while you are fighting.")
 	Check(12, 14, "sound", "Sounds")
 

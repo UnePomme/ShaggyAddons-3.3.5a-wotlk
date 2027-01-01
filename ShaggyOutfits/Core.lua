@@ -11,6 +11,8 @@
 ShaggyOutfits = {}
 local SO = ShaggyOutfits
 SO.NAME_MAX = 16
+-- (a look is kept by this addon, not by the game: its name may be longer, "Gilded Dreadnaught Battleplate")
+SO.LOOK_NAME_MAX = 40
 SO.MAX = rawget(_G, "MAX_EQUIPMENT_SETS_PER_PLAYER") or 10
 SO.AUTO = { "spec1", "spec2", "pvp" }
 SO.AUTO_NAME = { spec1 = "Main spec", spec2 = "Off spec", pvp = "Battlegrounds and arenas" }
@@ -240,7 +242,7 @@ function SO.FindLook(name)
 end
 
 function SO.SaveLook(name, items)
-	name = (name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.NAME_MAX)
+	name = (name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.LOOK_NAME_MAX)
 	if name == "" then return false, "A transmog set needs a name." end
 	if not items or not next(items) then return false, "There is nothing in the look yet: click things in the Looks window to put them in." end
 	local copy = {}
@@ -261,7 +263,7 @@ function SO.DeleteLook(name)
 end
 
 function SO.RenameLook(name, new)
-	new = (new or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.NAME_MAX)
+	new = (new or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, SO.LOOK_NAME_MAX)
 	local look = SO.FindLook(name)
 	if not look or new == "" then return false, "A transmog set needs a name." end
 	local other = SO.FindLook(new)

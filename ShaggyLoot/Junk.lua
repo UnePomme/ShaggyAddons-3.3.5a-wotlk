@@ -6,7 +6,11 @@
 	                 one on (or off) the keep list. Its tooltip says so. With ShaggyBags, junk gets its coin mark.
 	  Selling        a "Sell junk" button on the vendor window (its tooltip says how much there is and what it is
 	                 worth; right-click it for the two lists), or by itself whenever a vendor opens (a setting).
-	The lists are kept for the whole account (ShaggyLootDB.junk, ShaggyLootDB.keep: item numbers).
+	  Protecting     Alt + right-click an item in your bags: it goes on (or off) the protected list. Sell junk never
+	                 sells a protected item; and if you sell one to a vendor yourself, it is bought back at once (an
+	                 addon cannot stop the sale itself: the game lets no addon stand between your click and the
+	                 item's use without breaking the use of items in a fight). A setting turns the buying back off.
+	The lists are kept for the whole account (ShaggyLootDB.junk, ShaggyLootDB.keep, ShaggyLootDB.safe: item numbers).
 ]]
 local SL = ShaggyLoot
 if not SL or not SL.standalone or SL.junkLoaded then return end
@@ -16,7 +20,8 @@ local function Lists()
 	local db = SL.DB()
 	db.junk = type(db.junk) == "table" and db.junk or {}
 	db.keep = type(db.keep) == "table" and db.keep or {}
-	return db.junk, db.keep
+	db.safe = type(db.safe) == "table" and db.safe or {}
+	return db.junk, db.keep, db.safe
 end
 
 local function ItemID(link)
@@ -28,8 +33,8 @@ end
 function SL.IsJunk(link)
 	local id = ItemID(link)
 	if not id then return false end
-	local junk, keep = Lists()
-	if keep[id] then return false end
+	local junk, keep, safe = Lists()
+	if keep[id] or safe[id] then return false end
 	local _, _, quality, _, _, _, _, _, _, _, price = GetItemInfo(id)
 	if not price or price <= 0 then return false end       -- a vendor gives nothing for it
 	return junk[id] == true or quality == 0
@@ -39,8 +44,12 @@ end
 function SL.JunkMark(link)
 	local id = ItemID(link)
 	if not id then return nil end
-	local junk, keep = Lists()
-	return (junk[id] and "junk") or (keep[id] and "keep") or nil
+	local junk, keep, safe = Lists()
+	return (safe[id] and "safe") or (junk[id] and "junk") or (keep[id] and "keep") or nil
+end
+function SL.IsProtected(link)
+	local id = ItemID(link)
+	return id and select(3, Lists())[id] == true or false
 end
 
 local function Changed()
@@ -54,7 +63,11 @@ function SL.ToggleJunk(link)
 	if not id then return end
 	local name, shown, quality, _, _, _, _, _, _, _, price = GetItemInfo(id)
 	shown = shown or name or ("item " .. id)
-	local junk, keep = Lists()
+	local junk, keep, safe = Lists()
+	if safe[id] then
+		SL.Print(shown .. " is protected: Alt + right-click it first to take the protection off.")
+		return
+	end
 	if quality == 0 then
 		if keep[id] then keep[id] = nil SL.Print(shown .. " is junk again: it is sold with the rest.")
 		else keep[id] = true SL.Print(shown .. " is kept: Sell junk leaves it alone.") end
@@ -64,6 +77,24 @@ function SL.ToggleJunk(link)
 	else
 		junk[id] = true
 		SL.Print(shown .. " is on your junk list" .. ((price or 0) > 0 and ": it is sold with the rest." or " (but no vendor pays for it, so it is not sold)."))
+	end
+	Changed()
+end
+
+-- on or off the protected list (a protected item is on no junk list)
+function SL.ToggleProtected(link)
+	local id = ItemID(link)
+	if not id then return end
+	local name, shown = GetItemInfo(id)
+	shown = shown or name or ("item " .. id)
+	local junk, _, safe = Lists()
+	if safe[id] then
+		safe[id] = nil
+		SL.Print(shown .. " is no longer protected.")
+	else
+		safe[id] = true
+		junk[id] = nil
+		SL.Print(shown .. " is protected: it is never sold as junk" .. (SL.DB().protect ~= false and ", and bought back at once if you sell it." or "."))
 	end
 	Changed()
 end
@@ -134,6 +165,55 @@ seller:SetScript("OnUpdate", function(self, e)
 	if #selling.list > 0 then Sell() else selling.wait = LOOK end
 end)
 
+-- ------------------------------------------------------------------------------------------------
+-- a protected item was sold: it is bought back. What the vendor's buy-back page holds is counted when the
+-- vendor opens and whenever it changes: one more of a protected item than before was just sold.
+-- ------------------------------------------------------------------------------------------------
+local had = {}                 -- item -> how many lots of it the buy-back page held
+local asked                    -- { item, lots there were, looks since }: a buy-back the server has not answered yet
+local watch = CreateFrame("Frame")
+watch:Hide()
+local function BuyBackCount(buy)
+	local now, last = {}, {}
+	for i = 1, (GetNumBuybackItems() or 0) do
+		local id = ItemID(GetBuybackItemLink(i))
+		if id then now[id] = (now[id] or 0) + 1 last[id] = i end
+	end
+	-- (never a second one before the first is through: that would take an older lot of the same item)
+	if asked then
+		if (now[asked[1]] or 0) >= asked[2] and asked[3] < 12 then
+			asked[3] = asked[3] + 1
+			watch.wait = 0.3
+			watch:Show()
+			return
+		end
+		asked = nil
+	end
+	if buy and SL.DB().protect ~= false then
+		local _, _, safe = Lists()
+		for id, n in pairs(now) do
+			if safe[id] and n > (had[id] or 0) then
+				local _, link = GetItemInfo(id)
+				-- (one at a time: the page moves up when a lot is taken off it. The next look takes the next)
+				BuybackItem(last[id])
+				asked = { id, n, 0 }
+				SL.Print((link or ("item " .. id)) .. " is protected: bought back.")
+				watch.wait = 0.3
+				watch:Show()
+				return
+			end
+		end
+	end
+	had = now
+end
+watch:SetScript("OnUpdate", function(self, e)
+	self.wait = (self.wait or 0) - e
+	if self.wait > 0 then return end
+	self:Hide()
+	if atMerchant then BuyBackCount(true) end
+end)
+local function Sold() if atMerchant and not watch:IsShown() then watch.wait = 0.15 watch:Show() end end
+
 function SL.SellJunk(quiet)
 	if selling then return end
 	if not atMerchant then if not quiet then SL.Print("open a vendor first.") end return end
@@ -177,10 +257,11 @@ local function ListMenu(m, title, list, none)
 end
 
 function SL.JunkMenu()
-	local junk, keep = Lists()
+	local junk, keep, safe = Lists()
 	local m = {}
 	ListMenu(m, "Junk list (click to take off)", junk, "(nothing: Ctrl + right-click an item in your bags)")
 	ListMenu(m, "Kept grey items (click to take off)", keep, "(nothing)")
+	ListMenu(m, "Protected items (click to take off)", safe, "(nothing: Alt + right-click an item in your bags)")
 	m[#m + 1] = { text = CANCEL or "Cancel", notCheckable = true, func = function() end }
 	EasyMenu(m, menuFrame, "cursor", 0, 0, "MENU")
 end
@@ -292,15 +373,17 @@ tinsert(SL.onLogin, function()
 	if db.autoSell == nil then db.autoSell = false end
 	if db.junkButton == nil then db.junkButton = true end
 	if db.junkTip == nil then db.junkTip = true end
+	if db.protect == nil then db.protect = true end
 	Lists()
 
 	if ContainerFrameItemButton_OnModifiedClick then
 		hooksecurefunc("ContainerFrameItemButton_OnModifiedClick", function(self, mouse)
-			if mouse ~= "RightButton" or not IsControlKeyDown() or IsShiftKeyDown() or IsAltKeyDown() then return end
+			if mouse ~= "RightButton" or IsShiftKeyDown() or (IsControlKeyDown() and true or false) == (IsAltKeyDown() and true or false) then return end   -- (Ctrl or Alt, not both)
 			local parent = self and self.GetParent and self:GetParent()
 			local bag, slot = parent and parent:GetID(), self:GetID()
 			local link = bag and slot and GetContainerItemLink(bag, slot)
-			if link then SL.ToggleJunk(link) end
+			if not link then return end
+			if IsAltKeyDown() then SL.ToggleProtected(link) else SL.ToggleJunk(link) end
 		end)
 	end
 
@@ -312,10 +395,18 @@ tinsert(SL.onLogin, function()
 		return bag and slot and bag >= 0 and bag <= 4 and slot > 0 and GetContainerItemLink(bag, slot) == link
 	end
 	local function Tip(tip)
-		if tip.shaggyJunkLine or not SL.DB().junkTip then return end
+		if tip.shaggyJunkLine then return end
 		local _, link = tip:GetItem()
 		if not link then return end
 		local mark, line = SL.JunkMark(link), nil
+		-- (a protected item always says so, whatever the setting for the junk lines)
+		if mark == "safe" then
+			tip.shaggyJunkLine = true
+			tip:AddLine(InBag(tip, link) and "Protected from selling (Alt+Right Click to allow)" or "Protected from selling", 0.4, 0.8, 1)
+			tip:Show()
+			return
+		end
+		if not SL.DB().junkTip then return end
 		if InBag(tip, link) then
 			local _, _, quality, _, _, _, _, _, _, _, price = GetItemInfo(link)
 			if mark == "junk" then line = "Ctrl+Right Click to remove item from junk list"
@@ -339,10 +430,13 @@ tinsert(SL.onLogin, function()
 
 	SL.On("MERCHANT_SHOW", function()
 		atMerchant = true
+		asked = nil
+		BuyBackCount()
 		MakeButton()
 		SL.JunkButtonUpdate()
 		if SL.DB().autoSell then SL.SellJunk(true) end
 	end)
 	SL.On("MERCHANT_CLOSED", function() atMerchant = false end)
-	SL.On("BAG_UPDATE", function() if atMerchant and not selling then SL.JunkButtonUpdate() end end)
+	SL.On("BAG_UPDATE", function() Sold() if atMerchant and not selling then SL.JunkButtonUpdate() end end)
+	SL.On("MERCHANT_UPDATE", Sold)
 end)

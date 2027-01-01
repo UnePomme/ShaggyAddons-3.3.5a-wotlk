@@ -1,4 +1,4 @@
-# ShaggyJournal 1.40
+# ShaggyJournal 1.45
 
 What there is to collect and to work toward, in one window. For World of Warcraft 3.3.5a. `/sj` opens it, and so
 does the "Journal" button on the character window.
@@ -26,7 +26,9 @@ does the "Journal" button on the character window.
 
 Creatures and items that still count for an achievement say so in their tooltip (the "Tooltip info" tick on the Characters page turns that off).
 
-The game's own pages of pets, mounts and reputations (on the character window) get a search box.
+The game's own page of pets and mounts (on the character window) gets a search box. Its Reputation page shows the
+journal's list in place of the game's: every reputation with its numbers, and a click opens what raises it in a pane
+at the right.
 
 The game must be in English: places and reputations are looked up by their English names.
 

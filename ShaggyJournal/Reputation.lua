@@ -3,8 +3,6 @@
 	next standing and what raises it: hand-ins and daily quests, kills, quests not done yet; and what is sold for it.
 ]]
 local SJ = ShaggyJournal
-local list, details, search
-local picked
 local COLOR = { "cc2222", "ff4400", "ee6622", "ffd100", "4dff4d", "00e08c", "00d0d0", "4aa8ff" }
 local RGB = { { .8, .13, .13 }, { .8, .25, .1 }, { .75, .4, .15 }, { .6, .5, .1 }, { .1, .5, .1 }, { .05, .48, .3 }, { .05, .45, .45 }, { .15, .35, .65 } }
 local function Standing(i) return _G["FACTION_STANDING_LABEL" .. i] or ({ "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" })[i] end
@@ -46,30 +44,6 @@ local function Read()
 end
 SJ.ReadReps = Read
 
-local function Filter()
-	local want, db = search:Want(), SJ.DB()
-	local read, met = Read()
-	local out, head = {}, nil
-	for _, e in ipairs(read) do
-		if e.head then head = e
-		elseif (want == "" or e.name:lower():find(want, 1, true)) and not (db.repOpen and e.standing == 8) then
-			if head then out[#out + 1] = head head = nil end
-			out[#out + 1] = e
-		end
-		if picked and e.key == picked.key then picked = e end
-	end
-	if db.repAll or (want ~= "" and #out < 6) then
-		local more = {}
-		for name in pairs(SJ.DATA.rep) do
-			if not met[name] and (want == "" or name:lower():find(want, 1, true)) then more[#more + 1] = { key = name, name = name, unmet = true } end
-		end
-		table.sort(more, function(a, b) return a.name < b.name end)
-		if #more > 0 then out[#out + 1] = { head = true, name = "Not met yet" } end
-		for _, e in ipairs(more) do out[#out + 1] = e end
-	end
-	return out
-end
-
 local function Mine(n)          -- (humans get a tenth more)
 	if select(2, UnitRace("player")) == "Human" then return math.floor(n * 1.1 + 0.001) end
 	return n
@@ -106,6 +80,37 @@ end
 -- reputation won by wearing a tabard in Northrend's dungeons
 local TABARD = { ["Argent Crusade"] = true, ["Kirin Tor"] = true, ["Knights of the Ebon Blade"] = true, ["The Wyrmrest Accord"] = true, ["Wyrmrest Accord"] = true,
 	["Alliance Vanguard"] = true, ["Horde Expedition"] = true }
+
+-- A view of the reputations: the search box with its two ticks, the list, and the details of the one picked. The
+-- journal's own page is one; the game's Reputation page (GameWindows.lua) is another, narrower, with the details in a
+-- pane of their own. o: listW, searchW, narrow, detailsIn (a frame for the details), onPick(entry).
+local function View(page, o)
+o = o or {}
+local list, details, search, picked
+
+local function Filter()
+	local want, db = search:Want(), SJ.DB()
+	local read, met = Read()
+	local out, head = {}, nil
+	for _, e in ipairs(read) do
+		if e.head then head = e
+		elseif (want == "" or e.name:lower():find(want, 1, true)) and not (db.repOpen and e.standing == 8) then
+			if head then out[#out + 1] = head head = nil end
+			out[#out + 1] = e
+		end
+		if picked and e.key == picked.key then picked = e end
+	end
+	if db.repAll or (want ~= "" and #out < 6) then
+		local more = {}
+		for name in pairs(SJ.DATA.rep) do
+			if not met[name] and (want == "" or name:lower():find(want, 1, true)) then more[#more + 1] = { key = name, name = name, unmet = true } end
+		end
+		table.sort(more, function(a, b) return a.name < b.name end)
+		if #more > 0 then out[#out + 1] = { head = true, name = "Not met yet" } end
+		for _, e in ipairs(more) do out[#out + 1] = e end
+	end
+	return out
+end
 
 local function Detail(e, keep)
 	if not e then details:Set({ { "Pick a reputation on the left.", size = 14 } }) return end
@@ -241,26 +246,20 @@ local function Refresh(keep)
 	Detail(picked, keep)
 end
 
--- the coloured bar of a reputation's line, and the standing with its numbers at the right (into nil: a full bar, no numbers)
-function SJ.RepBar(row, standing, into, room)
-	local c = RGB[standing] or RGB[4]
-	room = math.max(1, room or 1)
-	row.bar:ClearAllPoints()
-	row.bar:SetPoint("LEFT", 6, 0)
-	row.bar:SetWidth(math.max(1, (SJ.LIST_W - 26) * math.min(1, (into or room) / room)))
-	row.bar:SetVertexColor(c[1], c[2], c[3], 0.55)
-	row.bar:Show()
-	row.right:SetText("|cff" .. COLOR[standing] .. Standing(standing) .. "|r" .. (into and "  " .. Comma(into) .. " / " .. Comma(room) or ""))
-end
-
-tinsert(SJ.tabs, { name = "Reputation", Refresh = Refresh, Build = function(page)
-	local db = SJ.DB()
-	search = SJ.Search(page, 150, function() Refresh() end)
-	search:SetPoint("TOPLEFT", 8, 0)
+local db = SJ.DB()
+	local LW = o.listW or SJ.LIST_W
+	search = SJ.Search(page, o.searchW or 150, function() Refresh() end)
 	local a = SJ.Check(page, "Hide exalted", function() return db.repOpen end, function(on) db.repOpen = on Refresh() end)
-	a:SetPoint("LEFT", search, "RIGHT", 8, 0)
+	-- (the narrow one: the two ticks first, clear of the portrait in the corner, and the search box at the right)
+	if o.narrow then
+		a:SetPoint("TOPLEFT", 54, 1)
+		search:SetPoint("TOPRIGHT", -2, 0)
+	else
+		search:SetPoint("TOPLEFT", 8, 0)
+		a:SetPoint("LEFT", search, "RIGHT", 8, 0)
+	end
 	local b = SJ.Check(page, "Not met", function() return db.repAll end, function(on) db.repAll = on Refresh() end, "Also the reputations you have not met yet.")
-	b:SetPoint("LEFT", a, "RIGHT", 92, 0)
+	b:SetPoint("LEFT", a, "RIGHT", o.narrow and 80 or 92, 0)
 	list = SJ.List(page, 22, function(row, e)
 		list.Lay(row, nil, e.head and 0 or 8)
 		if e.head or e.unmet then
@@ -269,30 +268,62 @@ tinsert(SJ.tabs, { name = "Reputation", Refresh = Refresh, Build = function(page
 			row.right:SetText("")
 			return
 		end
-		SJ.RepBar(row, e.standing, e.now - e.low, (e.high or 1) - (e.low or 0))
-		row.text:SetText(e.name .. (e.watched and " |cffffd100*|r" or "") .. (e.war and " |cffff5a4d(at war)|r" or ""))
+		SJ.RepBar(row, e.standing, e.now - e.low, (e.high or 1) - (e.low or 0), LW)
+		-- (the narrow list has no room for the words: at war, the name is red)
+		if o.narrow then row.text:SetText((e.war and "|cffff5a4d" or "") .. e.name .. (e.war and "|r" or "") .. (e.watched and " |cffffd100*|r" or ""))
+		else row.text:SetText(e.name .. (e.watched and " |cffffd100*|r" or "") .. (e.war and " |cffff5a4d(at war)|r" or "")) end
 	end, function(e, button)
 		if e.head then return end
 		if button == "RightButton" and e.index then
 			-- (the bar above the action bars; the place in the game's list is looked for by name, folded parts move it)
 			for i = 1, GetNumFactions() do if GetFactionInfo(i) == e.name then SetWatchedFactionIndex(e.watched and 0 or i) break end end
-			SJ.Later("refresh", 0.2, SJ.Refresh)
+			SJ.Later("refresh" .. (o.narrow and "narrow" or ""), 0.2, function() Refresh(true) end)
 			return
 		end
 		picked, list.pickedKey = e, e.key
 		list.Paint()
 		Detail(e)
+		if o.onPick then o.onPick(e) end
 	end, function(row, e)
 		if e.head or e.unmet then return end
-		SJ.Tip(row, e.name, "Right-click: " .. (e.watched and "no longer watch it." or "watch it (the bar above your action bars)."))
+		SJ.Tip(row, e.name, (e.war and "You are at war with them.\n" or "") .. "Right-click: " .. (e.watched and "no longer watch it." or "watch it (the bar above your action bars)."))
 	end)
 	list.id, list.search = "rep", search
 	list:SetPoint("TOPLEFT", 0, -28)
-	list:SetWidth(SJ.LIST_W) list:SetHeight(page:GetHeight() - 28)
+	list:SetWidth(LW) list:SetHeight(page:GetHeight() - 28)
 	list:Build()
-	details = SJ.Details(page)
-	details:SetPoint("TOPLEFT", SJ.LIST_W + 12, 0)
-	details:SetWidth(page:GetWidth() - SJ.LIST_W - 12) details:SetHeight(page:GetHeight())
-end })
+	if o.detailsIn then
+		details = SJ.Details(o.detailsIn)
+		details:SetPoint("TOPLEFT", 6, -26)
+		details:SetWidth(o.detailsIn:GetWidth() - 12) details:SetHeight(o.detailsIn:GetHeight() - 32)
+	else
+		details = SJ.Details(page)
+		details:SetPoint("TOPLEFT", LW + 12, 0)
+		details:SetWidth(page:GetWidth() - LW - 12) details:SetHeight(page:GetHeight())
+	end
+	return { Refresh = Refresh }
+end
+SJ.RepView = View
 
-SJ.On("UPDATE_FACTION", function() if not reading and SJ.DB().tab == 2 then SJ.Later("refresh", 0.5, SJ.Refresh) end end)
+-- the coloured bar of a reputation's line, and the standing with its numbers at the right (into nil: a full bar, no numbers)
+function SJ.RepBar(row, standing, into, room, wide)
+	local c = RGB[standing] or RGB[4]
+	room = math.max(1, room or 1)
+	row.bar:ClearAllPoints()
+	row.bar:SetPoint("LEFT", 6, 0)
+	row.bar:SetWidth(math.max(1, ((wide or SJ.LIST_W) - 26) * math.min(1, (into or room) / room)))
+	row.bar:SetVertexColor(c[1], c[2], c[3], 0.55)
+	row.bar:Show()
+	row.right:SetText("|cff" .. COLOR[standing] .. Standing(standing) .. "|r" .. (into and "  " .. Comma(into) .. " / " .. Comma(room) or ""))
+end
+
+local main
+tinsert(SJ.tabs, { name = "Reputation", Refresh = function(keep) if main then main.Refresh(keep) end end, Build = function(page) main = View(page) end })
+
+SJ.On("UPDATE_FACTION", function()
+	if reading then return end
+	if SJ.DB().tab == 2 then SJ.Later("refresh", 0.5, SJ.Refresh) end
+	-- (the game's own Reputation page, while it is open)
+	local v = SJ.repPage
+	if v and v.Shown() then SJ.Later("refreshnarrow", 0.5, function() v.Refresh(true) end) end
+end)

@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyBags|cFF00FF00 v1.89|r
+## Title: ShaggyBags|cFF00FF00 v1.92|r
 ## Notes: All bags in one window, the bank and the guild bank in their own, search, sort, other characters, junk. /sbags
 ## Author: Shaggy
-## Version: 1.89
+## Version: 1.92
 ## SavedVariables: ShaggyBagsDB
 
 skin\ShaggySkin.lua

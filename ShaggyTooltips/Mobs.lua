@@ -3,7 +3,8 @@
 	first: the list (Creatures.lua, made by build-creatures.py) is the server's own.
 	  Max health, max mana
 	  Killed        how often you or your group have killed it (this character)
-	  Kills to level  how many of it make a level, and what each gives (not at the highest level)
+	  Kills to level  how many of it make a level, and what each gives (not at the highest level): with your rested
+	                  experience, your heirlooms and the experience rate of your character counted in
 	  Damage, DPS   what it hits for, before your armor, how often, and what that makes a second
 	  Low health    what it does when it is nearly dead: runs away, calls for help, or the spells it casts then
 	  Gold per kill its coins, on average
@@ -133,8 +134,8 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the lines
 -- ------------------------------------------------------------------------------------------------
--- the experience for one, by the game's own rules (at the usual rate)
-local function Experience(c, level, unit)
+-- the experience for one, by the game's own rules: at the usual rate, not rested, no heirlooms (kind: normal, elite...)
+local function Experience(c, level, kind)
 	local mine = UnitLevel("player")
 	local grey = mine <= 5 and 0 or mine <= 39 and mine - 5 - floor(mine / 10) or mine <= 59 and mine - 1 - floor(mine / 5) or mine - 9
 	if level <= grey then return 0 end
@@ -148,13 +149,63 @@ local function Experience(c, level, unit)
 		end
 		xp = (mine * 5 + base) * (zero + level - mine) / zero
 	end
-	local kind = UnitClassification(unit)
 	if kind == "elite" or kind == "rareelite" or kind == "worldboss" then xp = xp * (IsInInstance() and 2.75 or 2) end
 	xp = xp * c.xp
 	local n = GetNumPartyMembers() + 1
-	xp = xp * (({ 1, 1, 1.166, 1.3, 1.4 })[n] or 1) / n
-	local rested = (GetXPExhaustion() or 0) > 0
-	return floor(xp * (rested and 2 or 1) + 0.5), rested
+	return xp * (({ 1, 1, 1.166, 1.3, 1.4 })[n] or 1) / n
+end
+
+-- what your heirlooms add: a tenth each for shoulders and chest, a twentieth for the Dread Pirate Ring
+local function Heirlooms()
+	local m = 1
+	if GetInventoryItemQuality("player", 3) == 7 then m = m * 1.1 end
+	if GetInventoryItemQuality("player", 5) == 7 then m = m * 1.1 end
+	for slot = 11, 12 do
+		local link = GetInventoryItemLink("player", slot)
+		if link and link:find("item:50255:", 1, true) then m = m * 1.05 break end
+	end
+	return m
+end
+
+-- The experience rate of your character (a server may let you set your own, or run a faster one): the game tells no
+-- addon what it is, so it is read off what your own kills gave. The middle one of the last five counts.
+local function Rates()
+	local all = ShaggyTooltipsDB.xpRates
+	if type(all) ~= "table" then all = {} ShaggyTooltipsDB.xpRates = all end
+	local key = (GetRealmName() or "?") .. "-" .. (UnitName("player") or "?")
+	if type(all[key]) ~= "table" then all[key] = {} end
+	return all[key]
+end
+local function Rate()
+	local seen = Rates()
+	if #seen == 0 then return 1 end
+	local s = {}
+	for i, v in ipairs(seen) do s[i] = v end
+	table.sort(s)
+	return s[math.ceil(#s / 2)]
+end
+local function Learn(should, got)
+	if should < 1 or got < 1 then return end
+	local r = got / should
+	-- (a whole or half rate, as servers have them, when it is as good as one: what is left is rounding)
+	local near = floor(r * 2 + 0.5) / 2
+	if near > 0 and math.abs(r - near) / near < 0.04 then r = near else r = floor(r * 100 + 0.5) / 100 end
+	if r < 0.05 or r > 100 then return end
+	local seen = Rates()
+	seen[#seen + 1] = r
+	while #seen > 5 do table.remove(seen, 1) end
+end
+
+-- how many of it make your level, what one gives now, and whether that is with rested experience
+local function ToLevel(c, level, kind)
+	local one = floor(Experience(c, level, kind) * Heirlooms() * Rate() + 0.5)
+	if one < 1 then return nil end
+	local need = UnitXPMax("player") - UnitXP("player")
+	-- (rested: each gives as much again, until what you have rested is used up)
+	local rest = GetXPExhaustion() or 0
+	if rest <= 0 then return math.ceil(need / one), one, false end
+	local kills = need <= rest * 2 and math.ceil(need / (one * 2)) or math.ceil((need - rest) / one)
+	return kills, one + min(one, rest), true
 end
 
 local function PriceOf(id)
@@ -306,10 +357,10 @@ local function Add(tip, unit, c, all, low, can)
 		local n = Kills()[tip.shaggyMob] or 0
 		tip:AddDoubleLine("Killed", n == 1 and "once" or n .. " times", 1, 0.82, 0, 1, 1, 1)
 	end
-	if On("mobXP") and UnitLevel("player") < (MAX_PLAYER_LEVEL or 80) and not UnitIsDead(unit) then
-		local xp, rested = Experience(c, level, unit)
-		local need = UnitXPMax("player") - UnitXP("player")
-		if xp > 0 then tip:AddDoubleLine("Kills to level", math.ceil(need / xp) .. GREY .. "  " .. xp .. (rested and " rested" or "") .. " xp each|r", 1, 0.82, 0, 1, 1, 1) end
+	-- (on a corpse as well: the next one of them gives the same. Not on your own side's people: those are not for killing)
+	if On("mobXP") and UnitLevel("player") < (MAX_PLAYER_LEVEL or 80) and not UnitIsFriend("player", unit) then
+		local kills, xp, rested = ToLevel(c, level, UnitClassification(unit))
+		if kills then tip:AddDoubleLine("Kills to level", kills .. GREY .. "  " .. xp .. (rested and " rested" or "") .. " xp each|r", 1, 0.82, 0, 1, 1, 1) end
 	end
 	if On("mobGold") and c.coins > 0 then
 		local coins = floor(c.coins + 0.5)
@@ -453,8 +504,16 @@ if rawget(_G, "GameTooltip_SetDefaultAnchor") then
 end
 
 -- ------------------------------------------------------------------------------------------------
+-- your own kill of your target, alone: what it should give at the usual rate, held until the game says what it gave
+local killed, gained
+local function Match()
+	if not killed or not gained or math.abs(killed.at - gained.at) > 2 then return end
+	Learn(killed.should, gained.got)
+	killed, gained = nil, nil
+end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+ev:RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN")
 ev:RegisterEvent("MODIFIER_STATE_CHANGED")
 ev:SetScript("OnEvent", function(_, event, a, b, c, d, e, f)
 	if event == "MODIFIER_STATE_CHANGED" then
@@ -462,12 +521,27 @@ ev:SetScript("OnEvent", function(_, event, a, b, c, d, e, f)
 			local _, unit = GameTooltip:GetUnit()
 			if unit and UnitIsUnit(unit, "mouseover") and not UnitIsPlayer(unit) and ST.IdOf(UnitGUID(unit)) then GameTooltip:SetUnit("mouseover") end
 		end
+	elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+		-- ("... you gain 340 experience. (+170 exp Rested bonus)": the first number is all of it, the one with the
+		-- plus is what rest added. In a group the numbers are shared out: nothing is learned there.)
+		if GetNumPartyMembers() > 0 or GetNumRaidMembers() > 0 or type(a) ~= "string" then return end
+		local got = tonumber(a:match("(%d+)"))
+		if not got or a:find("%(%-%d") then return end
+		local bonus = tonumber(a:match("%(%+(%d+)")) or 0
+		gained = { got = got - bonus, at = GetTime() }
+		Match()
 	elseif b == "PARTY_KILL" and bit.band(e or 0, 7) > 0 then
 		-- (a: when, b: what, c d e: who did it, f: whom)
 		local id = ST.IdOf(f)
 		if id then
 			local k = Kills()
 			k[id] = (k[id] or 0) + 1
+			if bit.band(e or 0, 1) > 0 and UnitGUID("target") == f and GetNumPartyMembers() == 0 and GetNumRaidMembers() == 0
+				and UnitLevel("player") < (MAX_PLAYER_LEVEL or 80) then
+				local level = UnitLevel("target") or 0
+				local should = level > 0 and Experience(Get(id) or { xp = 1 }, level, UnitClassification("target")) * Heirlooms() or 0
+				if should >= 1 then killed = { should = should, at = GetTime() } Match() end
+			end
 		end
 	end
 end)

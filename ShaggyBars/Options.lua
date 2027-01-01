@@ -158,9 +158,22 @@ local function AddText(text, color)
 	Place(t, math.max(16, (t:GetStringHeight() or 12) + 6))
 end
 
+-- (ticks are used again for other pages: what one says when pointed at is set each time)
+local function CheckTipShow(self)
+	if not self.tipText then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(self.tipTitle or "") GameTooltip:AddLine(self.tipText, 1, 1, 1, true) GameTooltip:Show()
+end
+local function CheckTipHide() GameTooltip:Hide() end
+local function CheckTip(c, label, tip)
+	c.tipTitle, c.tipText = label, tip
+	c:SetScript("OnEnter", CheckTipShow)
+	c:SetScript("OnLeave", CheckTipHide)
+end
+
 local function AddCheck(label, get, set, tip)
 	local c = Take("check")
 	c.label:SetText(label)
+	CheckTip(c, label, tip)
 	c.get, c.set = get, set
 	c:SetChecked(get() and true or false)
 	-- (long words go on in a second line)
@@ -209,6 +222,22 @@ local function Pct(v) return floor(v * 100 + 0.5) .. "%" end
 -- the Diablo parts bring their own settings (written as option tables): shown here
 local function Value(v, info) if type(v) == "function" then return v(info) end return v end
 
+-- ticks two side by side (a part asks for it with width = "half"): a long list of them stays short
+local halfOpen = false
+local function EndHalf() if halfOpen then halfOpen = false y = y - 24 end end
+local function AddCheckHalf(label, get, set, tip)
+	local c = Take("check")
+	c.label:SetText(label)
+	c.label:SetJustifyH("LEFT")
+	c.label:SetWidth(140)
+	c.get, c.set = get, set
+	CheckTip(c, label, tip)
+	c:SetChecked(get() and true or false)
+	c:SetPoint("TOPLEFT", pane, "TOPLEFT", halfOpen and 180 or 10, y)
+	if halfOpen then y = y - 24 end
+	halfOpen = not halfOpen
+end
+
 local function AddOptions(args, depth)
 	if type(args) ~= "table" then return end
 	local keys = {}
@@ -220,7 +249,13 @@ local function AddOptions(args, depth)
 		-- "position" and "enabled" are on every pane already (Position, and the On tick)
 		if not Value(o.hidden, info) and k ~= "position" and k ~= "enabled" then
 			local name = Value(o.name, info) or k
-			if o.type == "toggle" then
+			if not (o.type == "toggle" and o.width == "half") then EndHalf() end
+			if o.type == "toggle" and o.width == "half" then
+				AddCheckHalf(name, function() return o.get and o.get(info) end, function(v)
+					if o.set then o.set(info, v) end
+					SB.RefreshPane()
+				end, Value(o.desc, info))
+			elseif o.type == "toggle" then
 				AddCheck(name, function() return o.get and o.get(info) end, function(v)
 					if o.set then o.set(info, v) end
 					SB.RefreshPane()
@@ -256,6 +291,7 @@ local function AddOptions(args, depth)
 			end
 		end
 	end
+	EndHalf()
 end
 
 -- ------------------------------------------------------------------------------------------------
@@ -372,6 +408,7 @@ local function ShowSetup()
 	AddText("Default", "|cffffd100")
 	AddText("Sets everything in ShaggyBars back to how it comes: the bars and frames of this character, and the looks and ticks that all your characters share. You are asked first. Your key bindings and the spells for clicks on the heal frames stay. The interface reloads.", "|cffaaaaaa")
 	AddButton("Default", function() SB.SetupDefault() end, 200)
+	-- (the three skin setups - Setup.lua, SB.SetupUse - have no buttons here any more: kept for later)
 end
 
 local function ShowOverlay()
@@ -379,11 +416,6 @@ local function ShowOverlay()
 	AddText("The Diablo look for the rest of the game. Each part switches on or off at once.", "|cffaaaaaa")
 	for _, p in ipairs(SB.OverlayParts) do
 		AddCheck(p[2], function() return SB.OverlayGet(p[1]) end, function(v) SB.OverlaySet(p[1], v) end, p[3])
-	end
-	-- (only while the Diablo Escape menu is on: the game's own menu has no stone)
-	if SB.MenuStone and SB.MenuStone() then
-		AddText("Escape menu", "|cffffd100")
-		AddSlider("Stone and scratches", 0, 1, 0.05, function() return SB.MenuStone() end, function(v) SB.MenuStone(v) end, Pct)
 	end
 	AddText("Window tone", "|cffffd100")
 	for _, name in ipairs(SB.OverlayTones) do
@@ -398,10 +430,24 @@ local function ShowOverlay()
 	AddText("A new font file needs one full restart of the game before the title font shows.", "|cffaaaaaa")
 end
 
+-- the Escape (game) menu in the Diablo look: all of its settings on one page
+local function ShowEscMenu()
+	AddText("Diablo Esc Menu", "|cffffd100")
+	AddText("The game's Escape menu with large Diablo buttons on worn stone.", "|cffaaaaaa")
+	AddCheck("On", function() return SB.EscMenu() end, function(v) SB.EscMenu(v) SB.RefreshPane() end,
+		"Switching it off takes a /reload before the game's own menu is back.")
+	if not SB.EscMenu() then return end
+	AddSlider("Size", 0.5, 1.5, 0.05, function() return SB.EscMenuSize() end, function(v) SB.EscMenuSize(v) end, Pct)
+	AddSlider("Stone and scratches", 0, 1, 0.05, function() return SB.MenuStone() or 0.15 end, function(v) SB.MenuStone(v) end, Pct)
+	AddText("Press Escape to see it while you change these.", "|cffaaaaaa")
+end
+
 local function ShowBarInner(bar)
 	ClearPane()
+	halfOpen = false
 	y = -10
 	if not bar then AddText("Pick a bar on the left.") return end
+	if bar.escEntry then ShowEscMenu() return end
 	if bar.setupEntry then ShowSetup() return end
 	if bar.overlayEntry then ShowOverlay() return end
 	if bar.cdEntry then ShowCooldowns() return end
@@ -503,12 +549,24 @@ local entries = {}
 local OVERLAY_ENTRY = { label = "Overlay", overlayEntry = true, cfg = {} }
 local SETUP_ENTRY = { label = "Setup", setupEntry = true, cfg = {} }
 local CD_ENTRY = { label = "Cooldown numbers", cdEntry = true, cfg = {} }
+-- (grey in the list while it is off, as a bar is)
+local ESC_ENTRY = { label = "Diablo Esc Menu", escEntry = true, cfg = setmetatable({}, { __index = function(_, k)
+	if k == "enabled" then return SB.EscMenu and SB.EscMenu() or false end
+end }) }
 local function BuildList()
 	wipe(entries)
 	for _, bar in ipairs(SB.order) do if not bar.noList then entries[#entries + 1] = bar end end
+	-- not a bar either: the Escape menu in the Diablo look (DiabloArt.lua)
+	if SB.EscMenu then entries[#entries + 1] = ESC_ENTRY end
 	-- not a bar: the Diablo look for the rest of the game (Overlay.lua)
 	if SB.CD then entries[#entries + 1] = CD_ENTRY end
 	if SB.OverlayParts then entries[#entries + 1] = OVERLAY_ENTRY end
+	-- by name, from A to Z; a number in a name counts as a number ("Action bar 2" before "Action bar 10")
+	for _, e in ipairs(entries) do
+		e.sortKey = (e.label or ""):lower():gsub("%d+", function(n) return ("%05d"):format(tonumber(n)) end)
+	end
+	table.sort(entries, function(x, y) return x.sortKey < y.sortKey end)
+	-- (Setup is not one of them: it stays at the bottom)
 	if SB.SetupOpen then entries[#entries + 1] = SETUP_ENTRY end
 end
 
@@ -635,9 +693,9 @@ function SB.OpenOptions()
 	if frame:IsShown() then frame:Hide() else frame:Show() end
 end
 
--- open the window at one bar's settings (by its id, as "meter")
+-- open the window at one bar's settings (by its id, as "meter"; "escmenu" for the Escape menu's page)
 function SB.OpenOptionsAt(id)
-	local bar = SB.bars[id]
+	local bar = SB.bars[id] or (id == "escmenu" and ESC_ENTRY)
 	if not bar then return end
 	if not frame then Create() end
 	selected = bar

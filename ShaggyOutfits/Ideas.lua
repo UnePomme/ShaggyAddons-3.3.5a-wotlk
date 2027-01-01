@@ -7,10 +7,15 @@
 	  the look at the left   what is there stays, and the rest is made to go with it. A look that is nearly whole is taken
 	                         as your taste instead: other looks in its colours and style
 	  a colour, a style      only ideas of that colour, of that style
-	  collected or not       only things you have, or only things you do not have yet
+	  only collected         only things you have: the places a set has nothing of yours for get what you do have
+	  who you are            the sets made for your class come first; then the ones in the colours of your class and
+	                         of your people
 	Only things you can use are taken, and in each place only what the transmogrifier lets you put there: cloth on cloth,
-	plate on plate. Weapons are left as they are: "Suggest weapons" shows one look with weapons that go with its colours, of
-	the kinds you hold (a sword's look goes on a sword only).
+	plate on plate. Two ideas that would look nearly the same are one (the better one stays), and every idea has a name
+	of its own. They are put together once and kept: again only when something they depend on has changed (what is
+	asked for, your level, what you wear, what you have collected).
+	Weapons are left as they are: "Suggest weapons" shows one look with weapons that go with its colours, of the kinds
+	you hold (a sword's look goes on a sword only).
 ]]
 local SO = ShaggyOutfits
 local WHOLE = { "HEAD", "SHOULDER", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "BACK" }
@@ -26,6 +31,20 @@ local COLOR_NAME = { k = "black", w = "white", s = "grey", r = "red", o = "orang
 -- the colours next to a colour, and those that go with any
 local NEAR = { b = "tp", t = "bg", p = "bi", i = "pr", r = "oni", o = "ryn", y = "on", n = "oyr", g = "ty", k = "s", s = "kw", w = "s" }
 local PLAIN = { k = true, s = true, w = true }
+-- the colours of a class and of a people, the likeliest first: sets in them come before the others
+local CLASS_COLOURS = { WARRIOR = "rnsk", PALADIN = "ywrs", HUNTER = "gnt", ROGUE = "krn", PRIEST = "wyp", DEATHKNIGHT = "kbsr",
+	SHAMAN = "btn", MAGE = "bpi", WARLOCK = "pgk", DRUID = "ngo" }
+local RACE_COLOURS = { Human = "byw", Orc = "rnk", Dwarf = "nsy", NightElf = "ptg", Scourge = "kps", Tauren = "ngo", Gnome = "ity",
+	Troll = "tob", BloodElf = "ryk", Draenei = "bpw" }
+-- what a set is called when its name is one word, by the kind of armour: a raid's set, and any other
+local NOUNS = { { "Regalia", "Vestments" }, { "Battlegear", "Garb" }, { "Battlegear", "Mail" }, { "Battleplate", "Armor" } }
+-- words for a colour: what an idea is called when the plain name is taken already ("Obsidian Dreadnaught")
+local WORDS = { k = { "Obsidian", "Midnight", "Raven", "Onyx", "Shadow" }, w = { "Ivory", "Snowy", "Pearl", "Frosted", "Pale" },
+	s = { "Steel", "Ashen", "Iron", "Slate", "Silver" }, r = { "Crimson", "Scarlet", "Ember", "Blood", "Ruby" },
+	o = { "Amber", "Flame", "Copper", "Sunset", "Rust" }, y = { "Gilded", "Golden", "Sunlit", "Brass", "Honey" },
+	g = { "Emerald", "Verdant", "Moss", "Jade", "Forest" }, t = { "Tidal", "Turquoise", "Lagoon", "Seafoam", "Glacial" },
+	b = { "Sapphire", "Cobalt", "Azure", "Storm", "Ocean" }, p = { "Amethyst", "Violet", "Twilight", "Royal", "Dusk" },
+	i = { "Rose", "Blossom", "Coral", "Orchid", "Blush" }, n = { "Earthen", "Bronze", "Umber", "Oaken", "Leather" } }
 
 -- some variety among things that go equally well, but the same one every time: asked again, the ideas are the same
 local function Luck(n) return (n * 7919 % 1009) / 1009 end
@@ -68,21 +87,42 @@ function SO.Design(n)
 end
 
 -- things that are not for you: another class's, or the other side's
-local barred
+local barred, mine
 local BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local function Barred(id)
 	if not barred then
-		barred = {}
-		local mine = BIT[select(2, UnitClass("player")) or ""] or 0
+		barred, mine = {}, {}
+		local me = BIT[select(2, UnitClass("player")) or ""] or 0
 		local side = UnitFactionGroup("player") == "Horde" and 8192 or 4096
 		for mask, ids in pairs(rawget(_G, "ShaggyOutfitsClasses") or {}) do
 			local classes, sides = mask % 4096, mask - mask % 4096
-			if (classes > 0 and bit.band(classes, mine) == 0) or (sides > 0 and sides ~= side) then
+			if (classes > 0 and bit.band(classes, me) == 0) or (sides > 0 and sides ~= side) then
 				for i in ids:gmatch("%d+") do barred[tonumber(i)] = true end
+			elseif classes > 0 then
+				-- (made for your class, and not for every class)
+				for i in ids:gmatch("%d+") do mine[tonumber(i)] = true end
 			end
 		end
 	end
 	return barred[id]
+end
+local function Mine(id)
+	if not mine then Barred(0) end
+	return mine[id]
+end
+
+-- how well two colours go with who you are: the colours of your class, and of your people
+local function Theme(main, second)
+	local function Fit(list, weight)
+		local v = 0
+		for k = 1, #(list or "") do
+			local c = list:sub(k, k)
+			if c == main then v = v + weight * (3 - 0.6 * (k - 1))
+			elseif c == second then v = v + weight * (1.2 - 0.25 * (k - 1)) end
+		end
+		return v
+	end
+	return Fit(CLASS_COLOURS[select(2, UnitClass("player")) or ""], 1) + Fit(RACE_COLOURS[select(2, UnitRace("player")) or ""], 0.7)
 end
 
 -- what kind of armour a place takes: that of the thing you wear there, or else the heaviest your class wears
@@ -161,10 +201,84 @@ local function Colours(looks)
 	return main or "", second or ""
 end
 
+-- do two looks for one place look nearly the same: the same thing, or the same design in the same colours or in
+-- colours next to each other (two colourings of one set that both come out black)
+local function Alike(x, y)
+	if x.id == y.id then return true end
+	if not x.design or x.design ~= y.design then return false end
+	if x.shade == y.shade or x.a == y.a then return true end
+	if PLAIN[x.a] and PLAIN[y.a] then return true end
+	if x.a ~= "" and (x.a == y.b or y.a == x.b) then return true end
+	return (NEAR[x.a] and y.a ~= "" and NEAR[x.a]:find(y.a, 1, true)) and true or false
+end
+
+-- (for a set the catalogue has no name for) what its pieces are called together, from their own names: the words they all start with ("Valorous
+-- Dreadnaught"), or all end with after an "of" ("... of the Crypt Lord": "Crypt Lord"). nil: nothing in common, or
+-- the game does not know enough of them yet
+local SMALL = { the = true, of = true, ["and"] = true, a = true }
+local DULL = { black = true, white = true, grey = true, gray = true, green = true, brown = true, purple = true, orange = true, yellow = true,
+	golden = true, silver = true, heavy = true, light = true, thick = true, large = true, small = true, great = true, reinforced = true }
+local function Together(has)
+	local all = {}
+	for _, e in pairs(has) do
+		local name = GetItemInfo(e.id)
+		if name then
+			local words = {}
+			for w in name:gmatch("%S+") do words[#words + 1] = w end
+			all[#all + 1] = words
+		end
+	end
+	if #all < 3 then return nil end
+	local function Common(from)
+		local out = {}
+		for k = 1, 6 do
+			local word
+			for _, words in ipairs(all) do
+				local w = from > 0 and words[k] or words[#words - k + 1]
+				-- (never a whole name: the last word says what the piece is)
+				local inside = from > 0 and k < #words or from < 0 and k < #words
+				if not w or not inside or (word and w ~= word) then return out end
+				word = w
+			end
+			if from > 0 then out[#out + 1] = word else tinsert(out, 1, word) end
+		end
+		return out
+	end
+	-- (a name, not a colour or a scrap: "Deadly Gladiator's" is "Deadly Gladiator")
+	local function Name(words)
+		local name = table.concat(words, " "):gsub("'s$", "")
+		if #name < 5 or (#words == 1 and DULL[name:lower()]) then return nil end
+		return name
+	end
+	local first = Common(1)
+	while #first > 0 and SMALL[first[#first]:lower()] do first[#first] = nil end
+	local ending = Common(-1)
+	while #ending > 0 and SMALL[ending[1]:lower()] do tremove(ending, 1) end
+	return (#first > 0 and Name(first)) or (#ending > 0 and Name(ending)) or nil
+end
+
 -- ---------- the ideas ----------
 -- o: look (what is at the left), colour, style, only ("have", "new"), has (tells whether a thing is collected), quality.
--- Returns them by name, from A to Z: the same ones as long as the same is asked for
+-- stamp: a number that changes when what you have collected does. Returns them the best first (your class's own, then
+-- what suits you): the same ones as long as the same is asked for.
+local last = {}
 function SO.Ideas(o)
+	-- asked the same again while nothing they depend on has changed: the ones from last time
+	local asked
+	if not o.only or o.stamp then
+		asked = { UnitLevel("player") or 80, o.colour or "", o.style or "", o.only or "", o.stamp or 0 }
+		for q = 0, 5 do asked[#asked + 1] = (not o.quality or o.quality[q]) and 1 or 0 end
+		for _, part in ipairs({ "HEAD", "SHOULDER", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "BACK", "MAINHAND", "OFFHAND", "RANGED" }) do
+			asked[#asked + 1] = o.look and o.look[part] or 0
+			asked[#asked + 1] = SLOT[part] and KindFor(part) or 0
+		end
+		asked = table.concat(asked, ",")
+		if last.asked == asked then
+			local out = {}
+			for k, idea in ipairs(last.ideas) do out[k] = idea end
+			return out
+		end
+	end
 	local pools, seeds, order = {}, {}, {}
 	for _, part in ipairs(WHOLE) do
 		pools[part] = Pool(part, o)
@@ -206,6 +320,11 @@ function SO.Ideas(o)
 		s.main, s.second = Colours(s.has)
 		if s.n >= least and (not o.style or s.style == o.style) and (not o.colour or s.main == o.colour or s.second == o.colour) then
 			s.score = s.n * 0.9 + Luck(s.design * 31 + s.shade) * 2.5
+			-- who you are: a set made for your class first, then the colours of your class and your people
+			local own = 0
+			for _, e in pairs(s.has) do if Mine(e.id) then own = own + 1 end end
+			if own * 2 >= s.n then s.score = s.score + 20 end
+			s.score = s.score + Theme(s.main, s.second)
 			if o.colour then s.score = s.score + (s.main == o.colour and 4 or 0) end
 			if count > 0 then
 				if not o.colour then s.score = s.score + 1.6 * Match({ a = s.main, b = s.second }, main, second) end
@@ -245,7 +364,7 @@ function SO.Ideas(o)
 		local a, b = s.main, s.second
 		if o.colour and a ~= o.colour then a, b = o.colour, a
 		elseif fixed and not o.colour and main ~= "" and Match({ a = a, b = b }, main, second) < 2 then a, b = main, second end
-		local idea, sign, fit, n = { items = {} }, {}, 0, 0
+		local idea, sign, fit, n = { items = {}, like = {} }, {}, 0, 0
 		if fixed then for part, id in pairs(o.look) do idea.items[part] = id end
 		elseif o.look then for _, part in ipairs({ "MAINHAND", "OFFHAND", "RANGED" }) do idea.items[part] = o.look[part] end end
 		for _, part in ipairs(WHOLE) do
@@ -253,6 +372,8 @@ function SO.Ideas(o)
 			if e then
 				idea.items[part] = e.id
 				fit, n = fit + Match(e, a, b), n + 1
+				-- (what it looks like there, to tell ideas that are nearly the same: the design and its colour)
+				if part ~= "BACK" then idea.like[part] = e end
 			end
 			sign[#sign + 1] = idea.items[part] or 0
 		end
@@ -261,19 +382,75 @@ function SO.Ideas(o)
 			seen[sign] = true
 			local d = SO.Design(s.design)
 			local shown = COLOR_NAME[s.main]
-			idea.name = NameOf(s.design, s.shade) or (d.name or STYLE_NAME[d.style]) .. (shown and (", " .. shown) or "")
-			idea.style, idea.key = STYLE_NAME[d.style], s.key
-			idea.score = s.score + 1.5 * fit / n
+			idea.name = NameOf(s.design, s.shade) or Together(s.has) or (d.name or STYLE_NAME[d.style]) .. (shown and (", " .. shown) or "")
+			idea.style, idea.key, idea.main, idea.second = STYLE_NAME[d.style], s.key, a, b
+			idea.score, idea.n = s.score + 1.5 * fit / n, 0
+			for _ in pairs(idea.like) do idea.n = idea.n + 1 end
 			out[#out + 1] = idea
 		end
 	end
 	table.sort(out, function(x, y) if x.score ~= y.score then return x.score > y.score end return x.key < y.key end)
-	for k = #out, most + 1, -1 do out[k] = nil end
-	table.sort(out, function(x, y)
-		local a, b = x.name:lower(), y.name:lower()
-		if a ~= b then return a < b end
-		return x.key < y.key
-	end)
+	-- two that would look nearly the same are one: the better one stays (three places in four alike, the cloak aside)
+	local kept = {}
+	for _, idea in ipairs(out) do
+		local twin
+		for _, other in ipairs(kept) do
+			local both, alike = 0, 0
+			for part, look in pairs(idea.like) do
+				local theirs = other.like[part]
+				if theirs then
+					both = both + 1
+					if Alike(look, theirs) then alike = alike + 1 end
+				end
+			end
+			local least = math.min(idea.n, other.n)
+			if both > 0 and alike >= math.max(math.min(3, least), math.ceil(least * 0.75)) then twin = true break end
+		end
+		if not twin then kept[#kept + 1] = idea end
+		if #kept >= most then break end
+	end
+	out = kept
+	-- every one a name of its own, and one that says what it is: a single word gets what such a set is called for
+	-- its kind of armour ("Onslaught Battleplate"); a colouring gets a word for its colour before it ("Obsidian
+	-- Dreadnaught"), and so does a name that is taken already; at the last its style after it
+	local kind = KindFor("CHEST")
+	local taken = {}
+	local function Free(plain, colour)
+		for _, word in ipairs(WORDS[colour] or {}) do
+			local try = word .. " " .. plain
+			if not taken[try:lower()] then return try end
+		end
+	end
+	for _, idea in ipairs(out) do
+		-- (the catalogue numbers colourings it has no word for, "..., black 2": the number goes)
+		local plain = idea.name:gsub("%s+%d+$", "")
+		local colour
+		local head, tail = plain:match("^(.-),%s*(%a+)$")
+		if head then
+			for letter, word in pairs(COLOR_NAME) do if word == tail then colour = letter end end
+			plain = head
+		end
+		if not plain:find(" ", 1, true) then
+			local nouns = NOUNS[kind] or NOUNS[1]
+			plain = plain .. " " .. ((idea.style == STYLE_NAME.R or idea.style == STYLE_NAME.S) and nouns[1] or nouns[2])
+		end
+		local name = colour and Free(plain, colour) or (not colour and not taken[plain:lower()] and plain)
+			or Free(plain, idea.main) or Free(plain, idea.second)
+		if not name then
+			local n = 1
+			repeat
+				name = plain .. ", " .. (idea.style or "") .. (n > 1 and (" " .. n) or "")
+				n = n + 1
+			until not taken[name:lower()]
+		end
+		taken[name:lower()] = true
+		idea.name = name
+	end
+	for _, idea in ipairs(out) do idea.like, idea.main, idea.second, idea.n = nil, nil, nil, nil end
+	if asked then
+		last.asked, last.ideas = asked, {}
+		for k, idea in ipairs(out) do last.ideas[k] = idea end
+	end
 	return out
 end
 

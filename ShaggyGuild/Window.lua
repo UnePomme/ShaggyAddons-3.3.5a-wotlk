@@ -228,6 +228,7 @@ function SG.Unlock()
 end
 local function Open()
 	if not window then SG.MakeWindow() end
+	SG.DB().page = 1          -- (it always opens on the roster, whatever page it was closed on)
 	SG.Place()
 	window:Show()
 	-- (once more: another addon may have put it, or sized it, as it opened)

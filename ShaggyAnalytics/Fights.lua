@@ -160,8 +160,12 @@ function F.Look(now)
 		end
 	end
 end
+-- the bosses of the fight that is written now: met (true while alive, false once dead), how many are alive, and when
+-- the last one of them died
+local bosses = { met = {}, alive = 0 }
 function F.Open(now)
 	if fight or not run then return end
+	bosses.met, bosses.alive, bosses.deadAt = {}, 0, nil
 	Flush()
 	fight = { at = floor(Clock(now) * 10 + 0.5) / 10, long = 0, who = {}, deaths = {} }
 	run.fights[#run.fights + 1] = fight
@@ -189,6 +193,45 @@ function F.Close(now)
 	end
 end
 function F.InFight() return fight ~= nil end
+
+-- A group that goes from one boss to the next without ever leaving combat would have them all in one fight, and every
+-- "first after the pull" would be wrong. So a boss makes a fight of his own: it begins as he and one of the group first
+-- hit each other (if the fight so far was trash, or the boss before him is dead), and when he is dead and the group
+-- fights on, what follows is a fight of its own again. Bosses that fight together stay in one fight.
+-- True when a new fight has begun.
+local function Engaged(now, what, sg, sn, sf, dg, dn, df)
+	local tail = what:sub(-7)
+	if tail ~= "_DAMAGE" and tail ~= "_MISSED" then return nil end
+	local a, b = Npc(sg), Npc(dg)
+	if a and band(sf, 0x100) == 0 and band(df, 0x400) ~= 0 and Ours(now, dg, dn, df) then return a end
+	if b and band(df, 0x100) == 0 and Ours(now, sg, sn, sf) then return b end
+end
+function F.Turn(now, what, sg, sn, sf, dg, dn, df)
+	if not run or not fight or type(what) ~= "string" then return false end
+	sf, df = tonumber(sf) or 0, tonumber(df) or 0
+	if what == "UNIT_DIED" then
+		local id = Npc(dg)
+		if id and bosses.met[id] then
+			bosses.met[id], bosses.alive = false, bosses.alive - 1
+			if bosses.alive <= 0 then bosses.deadAt = now end
+		end
+		return false
+	end
+	local id = Engaged(now, what, sg, sn, sf, dg, dn, df)
+	if not id then return false end
+	if BOSS[id] then
+		if bosses.met[id] ~= nil then return false end
+		local split = bosses.alive <= 0 and (next(bosses.met) ~= nil or Clock(now) - fight.at > 3)
+		if split then F.Close(now) F.Open(now) end
+		bosses.met[id], bosses.alive, bosses.deadAt = true, max(0, bosses.alive) + 1, nil
+		return split
+	elseif bosses.deadAt and now - bosses.deadAt > 5 then
+		F.Close(bosses.deadAt + 5)
+		F.Open(now)
+		return true
+	end
+	return false
+end
 
 function F.Start(r, now)
 	run, fight, since, base, n, lines = r, nil, now, r.long or 0, 0, 0
@@ -491,10 +534,15 @@ function F.MakeGraph(page)
 	local function N(w) return function(p) return F.Number(p[w]) end end
 	local function By(w) return function(p) return p[w] end end
 	g.list = K.List(g, {
-		{ "Player", 158, function(p) return ("|cff%02x%02x%02x%s|r"):format(p.c[1] * 255, p.c[2] * 255, p.c[3] * 255, p.name) end, By("name") },
+		-- (a box before the name, ticked while their line is in the graph: a click on the row takes it out or puts it back)
+		{ "Player", 158, function(p)
+			if g.off[p.name] then return "|TInterface\\Buttons\\UI-CheckBox-Up:16:16|t |cff777777" .. p.name .. "|r" end
+			return ("|TInterface\\Buttons\\UI-CheckBox-Check:16:16|t |cff%02x%02x%02x%s|r"):format(p.c[1] * 255, p.c[2] * 255, p.c[3] * 255, p.name)
+		end, By("name") },
 		{ "Damage", 78, N("d"), By("d"), true }, { "DPS", 62, A("d"), By("d"), true }, { "Healing", 78, N("h"), By("h"), true }, { "HPS", 62, A("h"), By("h"), true },
 		{ "Taken", 78, N("t"), By("t"), true }, { "Deaths", 66, function(p) return p.deaths > 0 and "|cffff6050" .. p.deaths .. "|r" or "" end, By("deaths"), true },
-	}, { x = 14, y = -286, rows = 10 })
+	}, { x = 14, y = -286, rows = 10, click = function(p) g.off[p.name] = not g.off[p.name] or nil g:Draw() end })
+	g.off = {}          -- a player's name -> true: not in the graph (the numbers stay in the list)
 	function g:Show2(r, which) self.r, self.which = r, which self:Draw() end
 	function g:Draw()
 		for i = 1, used do slices[i]:Hide() end
@@ -522,7 +570,9 @@ function F.MakeGraph(page)
 		self.none:SetText(#list == 0 and (r and "No fights are recorded in this run." or "No runs yet. Go into a dungeon, or press Start.") or "")
 		-- the highest point
 		local wide, high, most = box:GetWidth(), HIGH - 16, 0
-		for i = 1, min(LINES, #list) do for _, v in pairs(list[i][w .. "c"]) do most = max(most, v / STEP) end end
+		for i = 1, min(LINES, #list) do
+			if not self.off[list[i].name] then for _, v in pairs(list[i][w .. "c"]) do most = max(most, v / STEP) end end
+		end
 		for k = 0, 3 do self.marks[k]:SetText(most > 0 and k > 0 and F.Number(most * k / 3) or "") end
 		if most <= 0 then return end
 		for i = min(LINES, #list), 1, -1 do
@@ -534,7 +584,7 @@ function F.MakeGraph(page)
 				local va, vb = c[a] or 0, c[min(steps, a + 1)] or 0
 				return (va + (vb - va) * (s - a)) / STEP / most * (high - 3)
 			end
-			if p[w] > 0 then
+			if p[w] > 0 and not self.off[p.name] then
 				local y = At(0)
 				for x = 0, wide - SLICE, SLICE do
 					local z = At(x + SLICE)
@@ -572,14 +622,8 @@ end
 -- ------------------------------------------------------------------------------------------------
 -- the options
 -- ------------------------------------------------------------------------------------------------
-local ENTER = { ask = "Ask me", always = "Always record", never = "Do not record" }
-local LEAVE = { always = "Offer to save", never = "Do nothing" }
-local RAID = { ask = "Ask me", on = "Always record", off = "Do not record" }
-local OUTOF = { ask = "Ask me", off = "Turn the log off", keep = "Keep it on" }
-local NEXTOUT = { ask = "off", off = "keep", keep = "ask" }
-local NEXTLOG = { ask = "on", on = "off", off = "ask" }
+-- (what each choice is while nothing is set)
 local FIRST = { enter = "ask", leave = "always", raidLog = "ask", raidOut = "ask" }
-local NEXT = { ask = "always", always = "never", never = "ask" }
 function F.MakeOptions(page)
 	local o = CreateFrame("Frame", nil, page)
 	o:SetAllPoints()
@@ -595,41 +639,80 @@ function F.MakeOptions(page)
 	local t = K.Text(o, 13, "Pulls, deaths, the timers and the graph are always kept. These ticks are for the log of single events, and count from the next event on.")
 	t:SetPoint("TOPLEFT", 20, y - 4) t:SetWidth(560) t:SetJustifyH("LEFT") t:SetTextColor(0.65, 0.65, 0.65)
 	y = y - 54
-	o.choices = {}
-	-- two beside each other, then the raids; under the dungeons and the raids a button that shows their question
-	for k, c in ipairs({ { "enter", "When you enter a dungeon", ENTER, "Click to change: ask each time, always record, or never." },
-		{ "leave", "When you leave after the last boss", LEAVE, "Click to change. Offer to save: a button to save the run is shown when you are out. The game writes to disk only when the interface is loaded again, and lets an addon do that only when you click. Without it, a run is saved with your next /reload or when you leave the game." },
-		{ "raidLog", "When you enter a raid", RAID, "Click to change: ask each time, always record, or never. It records the raid here, and turns on the game's combat log file: the game writes Logs\\WoWCombatLog.txt from the moment you enter a raid until you leave it. The file only grows: delete it yourself now and then." },
-		{ "raidOut", "When you leave a raid", OUTOF, "Click to change: ask each time whether to turn the combat log file off, turn it off, or keep it on until you leave the game." } }) do
-		local x = k % 2 == 0 and 310 or 20
+	-- Each choice: its answers as ticks under each other, of which one is on (a click on another moves the tick there; a
+	-- click on the one that is on leaves it). Two beside each other, then the raids; under the dungeons and the raids
+	-- a button that shows their question.
+	o.ticks = {}
+	local enterY, raidY
+	for k, c in ipairs({
+		{ "enter", "When you enter a dungeon", { { "ask", "Ask me" }, { "always", "Always start saving" }, { "never", "Never" } },
+			"Ask each time, always record the run from the moment you are in, or never. (A dungeon you answered for by itself keeps its own answer.)" },
+		{ "leave", "When you leave after the last boss", { { "always", "Offer to save" }, { "never", "Don't ask to reload" } },
+			"Offer to save: a button to save the run is shown when you are out (the game writes to disk only when the interface is loaded again, and lets an addon do that only on a click). Don't ask: the run is still kept, and written when you log out, leave the game or reload; only a crash before that loses it." },
+		{ "raidLog", "When you enter a raid", { { "ask", "Ask me" }, { "on", "Always record" }, { "off", "Never" } },
+			"Ask each time, always record, or never. It records the raid here, and turns on the game's combat log file (Logs\\WoWCombatLog.txt) from the moment you are in." },
+		{ "raidOut", "When you leave a raid", { { "ask", "Ask me" }, { "off", "Turn the log off" }, { "keep", "Keep it on" } },
+			"Ask each time whether to turn the combat log file off, turn it off, or keep it on until you leave the game." } }) do
+		local x = k % 2 == 0 and 200 or 20
 		local t = K.Text(o, 15, c[2])
 		t:SetPoint("TOPLEFT", x, y) t:SetTextColor(1, 0.82, 0)
-		local b = K.Button(o, "", 170, function()
-			local d = ShaggyAnalyticsDB
-			if c[1] == "leave" then d.leave = d.leave ~= "never" and "never" or "always"
-			elseif c[1] == "raidOut" then d.raidOut = NEXTOUT[d.raidOut or "ask"]
-			elseif c[1] == "raidLog" then d.raidLog = NEXTLOG[d.raidLog or "ask"] F.Raid()
-			else d.enter = NEXT[d.enter or "ask"] end
-			o:Draw()
-		end)
-		K.Tip(b, c[2], c[4])
-		b:SetPoint("TOPLEFT", x, y - 24)
-		b.key, b.words = c[1], c[3]
-		o.choices[k] = b
-		if k % 2 == 0 then y = y - 86 end
+		for n, v in ipairs(c[3]) do
+			local tick = K.Tick(o, v[2], function() return (ShaggyAnalyticsDB[c[1]] or FIRST[c[1]]) == v[1] end, function()
+				ShaggyAnalyticsDB[c[1]] = v[1]
+				if c[1] == "raidLog" then F.Raid() end
+				o:Draw()
+			end, c[4])
+			tick.get = function() return (ShaggyAnalyticsDB[c[1]] or FIRST[c[1]]) == v[1] end
+			tick:SetPoint("TOPLEFT", x - 2, y - 20 - (n - 1) * 22)
+			o.ticks[#o.ticks + 1] = tick
+		end
+		if c[1] == "enter" then enterY = y elseif c[1] == "raidLog" then raidY = y end
+		if k % 2 == 0 then y = y - 94 end
 	end
-	o.dungeon = K.Button(o, "Dungeon Test", 170, function() F.AskTest(true) end, "Shows the question as you will see it when you enter a dungeon. Nothing is recorded.")
-	o.dungeon:SetPoint("TOP", o.choices[1], "BOTTOM", 0, -4)
-	o.test = K.Button(o, "Raid Test", 170, function() F.AskTest() end, "Shows the question as you will see it when you enter a raid. If you say yes to it, the combat log file goes on for 20 seconds, to see that it works, and then the question for leaving is shown.")
-	o.test:SetPoint("TOP", o.choices[3], "BOTTOM", 0, -4)
+	-- (at the right, one under the other: the two tests, the combat log file by hand, and how that file stands)
+	o.dungeon = K.Button(o, "Dungeon Test", 150, function() F.AskTest(true) end, "Shows the question as you will see it when you enter a dungeon. Nothing is recorded.")
+	o.dungeon:SetPoint("TOPLEFT", 448, enterY - 20)
+	o.test = K.Button(o, "Raid Test", 150, function() F.AskTest() end, "Shows the question as you will see it when you enter a raid. If you say yes to it, the combat log file goes on for 20 seconds, to see that it works, and then the question for leaving is shown.")
+	o.test:SetPoint("TOPLEFT", o.dungeon, "BOTTOMLEFT", 0, -4)
+	o.logOn = K.Button(o, "Combat log On", 150, function()
+		if not LoggingCombat then return end
+		if LoggingCombat() then K.Say("the combat log file is on already.")
+		else
+			LoggingCombat(true)
+			K.Say(LoggingCombat() and "the combat log file is on (Logs\\WoWCombatLog.txt)." or "the game did not turn the combat log file on.")
+		end
+		o:Draw()
+	end, "Turns the game's combat log file on now: the game writes Logs\\WoWCombatLog.txt from here on, until it is turned off or you leave the game.")
+	o.logOn:SetPoint("TOPLEFT", o.test, "BOTTOMLEFT", 0, -4)
+	o.logOff = K.Button(o, "Combat log Off", 150, function()
+		if not LoggingCombat then return end
+		if LoggingCombat() then F.RaidOff() else K.Say("the combat log file is off already.") end
+		o:Draw()
+	end, "Turns the game's combat log file off now.")
+	o.logOff:SetPoint("TOPLEFT", o.logOn, "BOTTOMLEFT", 0, -4)
+	-- beside the dungeon's test: the answers kept for single dungeons ("Don't ask again for this dungeon") are forgotten
+	o.forget = K.Button(o, "", 112, function() F.AskEverywhere() o:Draw() end, "The answers you kept with \"Don't ask again for this dungeon\" are forgotten: you are asked in those dungeons again.")
 	o.state = K.Text(o, 13)
-	o.state:SetPoint("LEFT", o.test, "RIGHT", 12, 0)
+	o.state:SetPoint("TOPLEFT", o.logOff, "BOTTOMLEFT", 4, -8)
+	o.forget:SetPoint("TOPLEFT", o.state, "BOTTOMLEFT", -4, -8)
+	local out = K.Tick(o, "Show \"Outside dungeons\" in Runs", function() return ShaggyAnalyticsDB.showOut and true or false end, function(on)
+		ShaggyAnalyticsDB.showOut = on or nil
+		o:Draw()
+	end, "What you record with Start outside of a dungeon is kept, but left out of the Runs list. Tick this to see it there.")
+	out.get = function() return ShaggyAnalyticsDB.showOut and true or false end
+	out:SetPoint("TOPLEFT", 18, y)
+	o.ticks[#o.ticks + 1] = out
+	y = y - 28
 	local u = K.Text(o, 13, "One run is kept of each dungeon, Normal and Heroic by themselves: the next one takes its place with its first fight.")
 	u:SetPoint("TOPLEFT", 20, y - 2) u:SetWidth(560) u:SetJustifyH("LEFT") u:SetTextColor(0.65, 0.65, 0.65)
-	function o:Draw() for _, b in ipairs(self.choices) do local v = ShaggyAnalyticsDB[b.key] b:SetText(b.words[v] or b.words[FIRST[b.key]]) end
+	function o:Draw()
+		for _, tick in ipairs(self.ticks) do tick:SetChecked(tick.get()) end
 		local on = LoggingCombat and LoggingCombat()
 		self.state:SetText("Combat log file: " .. (on and "|cff40ff40on|r" or "|cff999999off|r"))
 		if F.testing then self.test:Disable() else self.test:Enable() end
+		local kept = F.KeptDungeons()
+		self.forget:SetText("Ask again (" .. kept .. ")")
+		if kept > 0 then self.forget:Show() else self.forget:Hide() end
 	end
 	return o
 end

@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyMacro|cFF00FF00 v1.57|r
+## Title: ShaggyMacro|cFF00FF00 v1.59|r
 ## Notes: Long macros and one-button sequences. /smacro
 ## Author: Shaggy
-## Version: 1.57
+## Version: 1.59
 ## SavedVariables: ShaggyMacroDB
 
 skin\ShaggySkin.lua

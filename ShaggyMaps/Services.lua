@@ -82,6 +82,30 @@ local function ReadFlights()
 	if any and land then mine["@" .. land] = true end
 end
 
+-- "New flight path discovered!": the game says so when you first speak to a flight master, and opens no flight map
+-- then. The flight master you stand at is the one: the nearest of your side, within a hundred yards.
+local function NewFlight()
+	local A = SM.Arrow
+	if not (A and A.Here and A.Yards) then return end
+	local land, w, n = A.Here()
+	if not land then return end
+	local side = UnitFactionGroup("player") == "Horde" and "H" or "A"
+	local best, far
+	for zone, at in pairs(P.at) do
+		for i = 1, #at, 3 do
+			local who = P.npc[at[i]]
+			if who and who[KIND] == "F" and (who[SIDE] == "" or who[SIDE] == side) then
+				local l, ww, nn = A.Yards(zone, at[i + 1] / 1000, at[i + 2] / 1000)
+				if l and l == land then
+					local d = (ww - w) ^ 2 + (nn - n) ^ 2
+					if not far or d < far then best, far = who[KEY], d end
+				end
+			end
+		end
+	end
+	if best and far < 100 * 100 then Mine("flights")[best] = true return true end
+end
+
 -- ------------------------------------------------------------------------------------------------
 -- who is shown
 -- ------------------------------------------------------------------------------------------------
@@ -301,9 +325,11 @@ end
 -- ------------------------------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "WORLD_MAP_UPDATE", "TAXIMAP_OPENED", "SKILL_LINES_CHANGED", "ZONE_CHANGED_NEW_AREA",
-	"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do ev:RegisterEvent(e) end
-ev:SetScript("OnEvent", function(_, event)
-	if event == "WORLD_MAP_UPDATE" then S.WorldPins()
+	"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "UI_INFO_MESSAGE" }) do ev:RegisterEvent(e) end
+ev:SetScript("OnEvent", function(_, event, text)
+	if event == "UI_INFO_MESSAGE" then
+		if text and text == ERR_NEWTAXIPATH and NewFlight() then S.Again() end
+	elseif event == "WORLD_MAP_UPDATE" then S.WorldPins()
 	elseif event == "ZONE_CHANGED_NEW_AREA" then S.MiniPins()
 	else
 		if event == "TAXIMAP_OPENED" then ReadFlights() end

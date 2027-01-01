@@ -1,7 +1,7 @@
 --[[
 	ShaggyAnalytics: "Send Analytics". Off until the player ticks it; with it off nothing here does anything.
-	With it on, this character sits in a quiet channel (SA.CHANNEL), in which nothing is ever said: it is only how the
-	collector finds those who send. The collector asks by an addon whisper, "?1 <day>", and is answered by addon whispers
+	With it on, this character sits in the channel the Shaggy addons share (SA.CHANNEL), in which this addon never says
+	anything: it is only how the collector finds those who send. The collector asks by an addon whisper, "?1 <day>", and is answered by addon whispers
 	with this character's numbers of that day and later, a day at a time.
 
 	What goes into a day (Pack): time played, frames, slow frames, logins; and for each Shaggy addon its version, windows,
@@ -12,7 +12,8 @@
 local SA = ShaggyAnalytics
 if not SA then return end
 local S = SA.Stats
-SA.CHANNEL, SA.PREFIX = "ShaggyData", "ShaggyStat"
+SA.CHANNEL, SA.PREFIX = "ShaggyAddons", "ShaggyStat"
+local OLD_CHANNEL = "ShaggyData"               -- (the channel of its own it had before: left at login)
 local CHANNEL, PREFIX = SA.CHANNEL, SA.PREFIX
 local floor = math.floor
 local PIECE, PAUSE, AGAIN = 200, 0.4, 120       -- letters a message, seconds between two, seconds until the same one is answered again
@@ -93,16 +94,25 @@ local function In()
 	local id = GetChannelName(CHANNEL)
 	return id and id > 0
 end
-local function Channel()
-	if SA.Sends() then
-		if In() then return end
+-- The channel is one that every Shaggy addon with a use for a channel shares, so that together they take one of your
+-- ten channels and not one each. Each addon joins it by itself and says here (ShaggyAddonsChannel, a list they all
+-- write to) that it is using it: the channel is only left when none of them is any more.
+local function Shared(who, want)
+	local reg = rawget(_G, "ShaggyAddonsChannel")
+	if type(reg) ~= "table" then reg = {} ShaggyAddonsChannel = reg end
+	reg[who] = want and true or nil
+	local id = GetChannelName(CHANNEL)
+	local here = id and id > 0
+	if want and not here then
 		JoinTemporaryChannel(CHANNEL)
 		for i = 1, NUM_CHAT_WINDOWS or 7 do
 			local cf = _G["ChatFrame" .. i]
 			if cf and ChatFrame_RemoveChannel then ChatFrame_RemoveChannel(cf, CHANNEL) end
 		end
-	elseif In() then LeaveChannelByName(CHANNEL) end
+		return true
+	elseif not want and here and not next(reg) then LeaveChannelByName(CHANNEL) end
 end
+local function Channel() Shared("ShaggyAnalytics", SA.Sends()) end
 -- nothing of it shows in the chat windows
 local function Quiet(_, _, _, _, _, _, _, _, _, _, name)
 	if type(name) == "string" and name:lower() == CHANNEL:lower() then return true end
@@ -115,6 +125,9 @@ local line, answered, to = {}, {}, nil          -- messages that wait, who was a
 local clock = CreateFrame("Frame")
 clock:Hide()
 local function Answer(who, from)
+	-- (at once, also in a fight: "wait, it is coming". The channel is shared, so the collector asks everybody in it,
+	-- and only waits for those who say this)
+	SendAddonMessage(PREFIX, "W1", "WHISPER", who)
 	S.Flush()
 	to = who
 	local days = S.Mine(from)
@@ -158,7 +171,12 @@ wait:Hide()
 wait.left = 15                                  -- (once the game's own channels have their numbers)
 wait:SetScript("OnUpdate", function(self, e)
 	self.left = self.left - e
-	if self.left <= 0 then self:Hide() if SA.Sends() then Channel() end end
+	if self.left <= 0 then
+		self:Hide()
+		local old = GetChannelName(OLD_CHANNEL)
+		if old and old > 0 then LeaveChannelByName(OLD_CHANNEL) end
+		if SA.Sends() then Channel() end
+	end
 end)
 local ev = CreateFrame("Frame")
 SA.shareEvents, SA.shareClock = ev, clock

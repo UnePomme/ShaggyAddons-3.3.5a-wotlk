@@ -1,4 +1,4 @@
-# ShaggyOutfits 1.68
+# ShaggyOutfits 1.75
 
 Sets of gear to change into with one click, and by themselves. For World of Warcraft 3.3.5a.
 
@@ -33,9 +33,12 @@ by where it is worn and what it is made of. Things that look the same are one lo
   is transmogrified, with the look over it.
   The game does not tell an addon about those, so they are read from the transmogrifier's own menu each time you open it
   (AzerothCore's mod-transmog, "Manage sets"): go there once before the first save. Up to 40 looks for each character.
-- "Suggest" fills the grid with whole looks that go together, each on your character. What is in the look at the left
-  stays, and the rest is made to go with it; a look that is nearly whole gives others like it. The colours, the style
-  ("Any style"), the quality and "Collected" / "Not collected" at the top are kept to. Click one to have it at the left,
+- "Suggest" fills the grid with whole looks that go together, each on your character. The sets made for your class come
+  first, then the ones in the colours of your class and your people; looks that would be nearly the same are shown
+  once, and each has a name of its own. With "Show Only Collected" every piece is one you have.
+  What is in the look at the left stays, and the sets that go with it best are shown with it; a look that is nearly
+  whole gives others like it. The colours, the style
+  ("Any style"), the quality and "Show Only Collected" at the top are kept to. Click one to have it at the left,
   to change or save it. Each has a name (after the things it is made of), and they are sorted by it. Only things you can use, of the kind of armour you wear in each
   place.
 - "Suggest weapons" shows the look at the left with weapons that go with its colours, different ones in each picture, of
@@ -43,8 +46,8 @@ by where it is worn and what it is made of. Things that look the same are one lo
 - "Any style" keeps the grid to one style: raid, dungeon, PvP, Argent Crusade, Sunwell, Northrend, exotic, Horde, old world.
 - "Load" fills the grid with your saved looks, each on your character. Click one to have it at the left again;
   right-click it: load, dressing room, rename, delete. "Back" returns to all looks.
-- With ShaggyTooltips, a look you have not collected yet is marked "new"; "Collected" and "Not collected" keep the
-  grid to the one or the other.
+- With ShaggyTooltips, a look you have not collected yet is marked "new"; "Show Only Collected" keeps the grid to
+  the looks you have.
 - The row of colours finds looks of one colour (click it again for every colour). A look's colours come from its
   pictures, counted point by point (`build-looks.bat` does it): the main colour, and a second one when a quarter
   of the look is that.

@@ -20,31 +20,31 @@ To update, replace the folders with the new ones. Your settings are kept by the 
 
 | Addon | Version | Opens with | What it is for |
 |---|---|---|---|
-| [ShaggyAccounting](#shaggyaccounting) | 1.54 | `/sacc` | Sales, purchases and gold over time |
-| [ShaggyAlert](#shaggyalert) | 1.27 | `/salert` | Warns you of bad ground and of hits you could avoid |
-| [ShaggyAnalytics](#shaggyanalytics) | 1.33 | `/sanalytics` | How you use these addons |
-| [ShaggyAuctions](#shaggyauctions) | 1.69 | `/sah` | Auction house: scan, search, sell |
-| [ShaggyBags](#shaggybags) | 1.89 | `/sbags` | All bags in one window |
-| [ShaggyBars](#shaggybars) | 1.166 | `/sbars` | Action bars, orbs, frames, nameplates |
-| [ShaggyBuffs](#shaggybuffs) | 1.33 | `/sbuffs` | Class and group buffs |
-| [ShaggyCalendar](#shaggycalendar) | 1.34 | `/scal` | Holidays, lockouts, notes |
-| [ShaggyDisenchant](#shaggydisenchant) | 1.57 | `/sde` | Disenchant, mill and prospect |
-| [ShaggyGames](#shaggygames) | 1.22 | `/sgames` | Board and card games |
-| [ShaggyGuild](#shaggyguild) | 1.29 | `/sguild` | Guild roster, ranks, history, recruiting |
-| [ShaggyHub](#shaggyhub) | 1.52 | `/shaggyhub` | One window for all addons |
-| [ShaggyJournal](#shaggyjournal) | 1.40 | `/sj` | Collections, reputations, characters |
-| [ShaggyLoot](#shaggyloot) | 1.46 | `/sloot` | Looting, rolls, vendors, junk |
-| [ShaggyMacro](#shaggymacro) | 1.57 | `/smacro` | Long macros and sequences |
-| [ShaggyMail](#shaggymail) | 1.39 | `/smail` | A quicker mailbox |
-| [ShaggyMaps](#shaggymaps) | 1.97 | `/smaps` | Quests, places, rare creatures and dungeon maps |
-| [ShaggyMessenger](#shaggymessenger) | 1.150 | `/sme` | Whispers and chat in tabs |
-| [ShaggyOutfits](#shaggyoutfits) | 1.68 | `/soutfit` | Gear sets and looks |
-| [ShaggyProfile](#shaggyprofile) | 1.63 | `/sprofile` | Save and load the whole interface |
-| [ShaggyRecipes](#shaggyrecipes) | 1.50 | `/srecipes` | Recipes and levelling professions |
-| [ShaggyStats](#shaggystats) | 1.27 | `/sstats` | Every stat at once |
-| [ShaggyTalents](#shaggytalents) | 1.29 | `/stalents` | Talent trees and builds |
-| [ShaggyTooltips](#shaggytooltips) | 1.73 | `/stt` | More on items and creatures |
-| [ShaggyTranslate](#shaggytranslate) | 3.13 | `/stranslate` | English and Spanish chat |
+| [ShaggyAccounting](#shaggyaccounting) | 1.57 | `/sacc` | Sales, purchases and gold over time |
+| [ShaggyAlert](#shaggyalert) | 1.29 | `/salert` | Warns you of bad ground and of hits you could avoid |
+| [ShaggyAnalytics](#shaggyanalytics) | 1.49 | `/sanalytics` | How you use these addons |
+| [ShaggyAuctions](#shaggyauctions) | 1.73 | `/sah` | Auction house: scan, search, sell |
+| [ShaggyBags](#shaggybags) | 1.92 | `/sbags` | All bags in one window |
+| [ShaggyBars](#shaggybars) | 1.197 | `/sbars` | Action bars, orbs, frames, nameplates |
+| [ShaggyBuffs](#shaggybuffs) | 1.35 | `/sbuffs` | Class and group buffs |
+| [ShaggyCalendar](#shaggycalendar) | 1.36 | `/scal` | Holidays, lockouts, notes |
+| [ShaggyDisenchant](#shaggydisenchant) | 1.60 | `/sde` | Disenchant, mill and prospect |
+| [ShaggyGames](#shaggygames) | 1.25 | `/sgames` | Board and card games |
+| [ShaggyGuild](#shaggyguild) | 1.33 | `/sguild` | Guild roster, ranks, history, recruiting |
+| [ShaggyHub](#shaggyhub) | 1.55 | `/shaggyhub` | One window for all addons |
+| [ShaggyJournal](#shaggyjournal) | 1.45 | `/sj` | Collections, reputations, characters |
+| [ShaggyLoot](#shaggyloot) | 1.50 | `/sloot` | Looting, rolls, vendors, junk |
+| [ShaggyMacro](#shaggymacro) | 1.59 | `/smacro` | Long macros and sequences |
+| [ShaggyMail](#shaggymail) | 1.42 | `/smail` | A quicker mailbox |
+| [ShaggyMaps](#shaggymaps) | 1.110 | `/smaps` | Quests, places, rare creatures and dungeon maps |
+| [ShaggyMessenger](#shaggymessenger) | 1.155 | `/sme` | Whispers and chat in tabs |
+| [ShaggyOutfits](#shaggyoutfits) | 1.75 | `/soutfit` | Gear sets and looks |
+| [ShaggyProfile](#shaggyprofile) | 1.67 | `/sprofile` | Save and load the whole interface |
+| [ShaggyRecipes](#shaggyrecipes) | 1.52 | `/srecipes` | Recipes and levelling professions |
+| [ShaggyStats](#shaggystats) | 1.29 | `/sstats` | Every stat at once |
+| [ShaggyTalents](#shaggytalents) | 1.33 | `/stalents` | Talent trees and builds |
+| [ShaggyTooltips](#shaggytooltips) | 1.78 | `/stt` | More on items and creatures |
+| [ShaggyTranslate](#shaggytranslate) | 3.15 | `/stranslate` | English and Spanish chat |
 
 ### ShaggyAccounting
 
@@ -348,7 +348,7 @@ Written by Shaggy. Licensed under the GNU General Public License v3 (see `LICENS
 - The pictures of the Classic and Outland dungeons in ShaggyMaps are from **Atlas** by **Dan Gilbert**, GNU GPL v2.
 - Lists of quests, places, drops and creatures are made from the world database of **AzerothCore** (azerothcore.org), GNU AGPL v3.
 
-The font, ShaggyReliquary, was drawn for these addons.
+The font, Reliquary, was drawn for these addons.
 
 Many of these addons do the job of a well-known older one, written anew. The `CREDITS.md` in an addon's folder names it.
 

@@ -153,17 +153,20 @@ local function Save(f)
 end
 
 -- windows with a remembered place that exist by now
-local function HookKnown()
-	if not db then return end
-	for _, list in ipairs({ db.pos, db.size }) do
-		for name in pairs(list) do
-			local f = _G[name]
-			if type(f) == "table" and f.HookScript and not hooked[f] then
-				Hook(f)
-				if f:IsShown() then Apply(f) end
-			end
+-- (this runs in every frame: it makes nothing that the game would have to tidy up afterwards)
+local function HookIn(list)
+	for name in pairs(list) do
+		local f = _G[name]
+		if type(f) == "table" and f.HookScript and not hooked[f] then
+			Hook(f)
+			if f:IsShown() then Apply(f) end
 		end
 	end
+end
+local function HookKnown()
+	if not db then return end
+	HookIn(db.pos)
+	HookIn(db.size)
 end
 
 local function ApplyShown()

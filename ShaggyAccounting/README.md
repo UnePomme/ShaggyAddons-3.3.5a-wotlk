@@ -1,4 +1,4 @@
-# ShaggyAccounting 1.54
+# ShaggyAccounting 1.57
 
 Sales, purchases, expired and cancelled auctions (read from the mail), income by source, gold over time per character (a chart from the past hour up to all time),
 profit per item and a CSV export. Open it with `/sacc`.

@@ -1,4 +1,4 @@
-# ShaggyGuild 1.29
+# ShaggyGuild 1.33
 
 Looks after a guild, for World of Warcraft 3.3.5a (Wrath of the Lich King). `/sguild` opens it.
 

@@ -1,11 +1,11 @@
-# ShaggyBags 1.89
+# ShaggyBags 1.92
 
 All your bags in one window, the bank and the guild bank in their own, for World of Warcraft 3.3.5a (Wrath of the Lich King).
 
 - **Bags**: every bag in one grid. Free slots and your gold underneath, the keyring a click away ("Keys"). Drag the
   bottom right corner to resize it any way: wider gives more columns, taller fewer, and the slots grow or shrink to
   fit. The bag slots can sit above the grid (off at first, in the settings): click one to hide or show its items,
-  drag one to swap bags.
+  drag one to swap bags. Each character keeps its own place and size for the windows.
 - **Bank**: the bank and its bags together when you visit the banker, with "Buy bag slot" for the next bag slot.
 - **Guild bank**: the guild bank in the same kind of window: its tabs above the items, both logs, the tab's text, and
   putting in or taking out money. "Sort" sorts the tab that is open. A guild master right-clicks a tab to change its name and picture. Searching also dims the tabs that have nothing of it. `/sbags guild` shows it anywhere

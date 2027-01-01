@@ -18,6 +18,17 @@ local floor = math.floor
 -- the pack's Bartender4 has the action buttons: two sets of bars would fight over them
 SB.off = Bartender4 ~= nil
 
+-- The font of ShaggyBars' own text. Each file keeps the Diablo font it was written with; a skin setup may name
+-- another one for this character (SB.Char().font), which is handed to every file before anything is built.
+SB.fontSetters = {}
+function SB.OnFont(set) SB.fontSetters[#SB.fontSetters + 1] = set end
+function SB.UseFont()
+	local font = SB.Char().font
+	if type(font) ~= "string" or font == "" then return end
+	SB.fontNow = font
+	for _, set in ipairs(SB.fontSetters) do pcall(set, font) end
+end
+
 function SB.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyBars|r: " .. msg) end
 
 -- ------------------------------------------------------------------------------------------------
@@ -439,6 +450,8 @@ ev:SetScript("OnEvent", function(self, event)
 		end
 		for _, bar in ipairs(SB.order) do SB.Fade(bar) end
 		if again then again = nil SB.Unlock() end
+	elseif event == "PLAYER_LOGIN" and SB.gameUI then
+		SB.Print("off: the game's own interface is in use (the \"Blizzard Default\" setup). /sbars switches ShaggyBars and the other Shaggy addons back on.")
 	elseif event == "PLAYER_LOGIN" and SB.off then
 		SB.Print("Bartender4 is on, so ShaggyBars stays off. Switch Bartender4 off in Shaggy_Hub (/shub) to use ShaggyBars.")
 	end
@@ -521,7 +534,25 @@ function SB.ToggleLock()
 end
 
 -- ShaggyHub's "Open", and /sbars: the settings window
+-- with the "Blizzard Default" setup ShaggyBars is off: asked for, it offers to come back as it was before
+StaticPopupDialogs["SHAGGYBARS_BACK"] = {
+	text = "ShaggyBars is off: the game's own interface is in use (the \"Blizzard Default\" setup).\n\nSwitch ShaggyBars back on, as it was set up before, with the other Shaggy addons that were switched off with it? The interface is loaded again.",
+	button1 = YES or "Yes", button2 = NO or "No",
+	OnAccept = function()
+		if InCombatLockdown() then SB.Print("not while you are fighting.") return end
+		local c = SB.Char()
+		c.gameUI = nil
+		-- (the Shaggy addons that were switched off with it come back too)
+		if type(c.gameOff) == "table" and EnableAddOn then
+			for _, name in ipairs(c.gameOff) do EnableAddOn(name) end
+		end
+		c.gameOff = nil
+		ReloadUI()
+	end,
+	timeout = 0, whileDead = 1, hideOnEscape = 1,
+}
 function ShaggyBars_Toggle()
+	if SB.gameUI then StaticPopup_Show("SHAGGYBARS_BACK") return end
 	if SB.off then SB.Print("off while Bartender4 is on (switch it off in Shaggy_Hub).") return end
 	if SB.OpenOptions then SB.OpenOptions() else SB.ToggleLock() end
 end
@@ -530,6 +561,7 @@ SLASH_SHAGGYBARS1 = "/sbars"
 SLASH_SHAGGYBARS2 = "/shaggybars"
 SlashCmdList["SHAGGYBARS"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+	if SB.gameUI then StaticPopup_Show("SHAGGYBARS_BACK") return end
 	if SB.off then SB.Print("off while Bartender4 is on (switch it off in Shaggy_Hub).") return end
 	if msg == "lock" then SB.Lock() SB.Print("bars locked.")
 	elseif msg == "unlock" or msg == "move" then SB.Unlock()

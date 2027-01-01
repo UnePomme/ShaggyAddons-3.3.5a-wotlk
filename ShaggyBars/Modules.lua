@@ -1,5 +1,5 @@
 --[[
-	ShaggyBars: the module frame for the Diablo parts (art bar, orbs, NPC bar, menu bar, performance bar).
+	ShaggyBars: the module frame for the Diablo parts (art bar, orbs, NPC bar, button bar, performance bar).
 	Those parts were written for the ShaggyAIO pack's Bartender4; this file gives them the same few calls
 	(modules, bars, saved settings) on ShaggyBars' own bars, so they work unchanged here. Their settings are
 	this character's; the first time, they are taken from the pack's Bartender4 settings.

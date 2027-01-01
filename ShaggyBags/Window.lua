@@ -270,6 +270,7 @@ function Window:Create()
 		local db = SB.DB()
 		db.pos = db.pos or {}
 		db.pos[self.kind] = { fr:GetLeft(), fr:GetTop() }
+		SB.KeepLayout()
 	end)
 	f:SetBackdrop({ bgFile = [[Interface\DialogFrame\UI-DialogBox-Background]], edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]],
 		tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
@@ -442,6 +443,7 @@ function Window:Create()
 		local db = SB.DB()
 		db.pos = db.pos or {}
 		if f:GetLeft() then db.pos[self.kind] = { f:GetLeft(), f:GetTop() } end
+		SB.KeepLayout()
 	end)
 	grip:SetScript("OnHide", function(g) g:SetScript("OnUpdate", nil) end)
 end
@@ -801,7 +803,7 @@ local function CountSize(self, font)
 	self.shaggyBusy = true
 	size = size * 0.85 * (SB.DB().countSize or 100) / 100
 	-- (the look's font draws its letters bigger than its size says)
-	if font:lower():find("shaggyreliquary", 1, true) then size = size * (ShaggySkin and ShaggySkin.LETTER or 1) end
+	if font:lower():find("reliquary", 1, true) then size = size * (ShaggySkin and ShaggySkin.LETTER or 1) end
 	self:SetFont(font, size)
 	local slot = self:GetParent()
 	local room = (slot and slot:GetWidth() or 0) - 5

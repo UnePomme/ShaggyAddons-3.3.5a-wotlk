@@ -203,7 +203,7 @@ local function Channels()
 	for i = 1, #ch, 2 do
 		-- (not a channel an addon keeps for itself)
 		local name = tostring(ch[i + 1]):lower()
-		if tonumber(ch[i]) and name ~= "shaggygames" and name ~= "shaggydata" then add("CHANNEL", tonumber(ch[i])) end
+		if tonumber(ch[i]) and name ~= "shaggygames" and name ~= "shaggydata" and name ~= "shaggyaddons" then add("CHANNEL", tonumber(ch[i])) end
 	end
 	return list
 end

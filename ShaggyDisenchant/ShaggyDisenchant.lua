@@ -28,9 +28,9 @@ ShaggyDisenchant = {}
 local SD = ShaggyDisenchant
 
 local ROWS, ROW_H = 7, 20      -- (how many lines there is room for: follows the size of the window)
-local WIDTH, HEIGHT = 255, 7 * 20 + 126
-local MIN_ROWS, MAX_ROWS, MAX_WIDTH, REST = 4, 30, 700, 126     -- REST: what is above and below the list
-local MIN_WIDTH = 230           -- (narrower than this never; the window's own least width goes by its ticks, see Narrowest)
+local WIDTH, HEIGHT = 300, 7 * 20 + 98
+local MIN_ROWS, MAX_ROWS, MAX_WIDTH, REST = 4, 30, 700, 98     -- REST: what is above and below the list
+local MIN_WIDTH = 230           -- (narrower than this never)
 local SPELL_DE, SPELL_MILL, SPELL_PROSPECT = 13262, 51005, 31252
 
 local function DB()
@@ -48,6 +48,11 @@ local function DB()
 	if db.mill == nil then db.mill = true end
 	if db.prospect == nil then db.prospect = true end
 	if db.autoOpen == nil then db.autoOpen = true end
+	-- what is not bound yet has a tick for each rarity (it had one for all: they start as that was; the epic one also
+	-- as the tick for epics was)
+	if db.boeUncommon == nil then db.boeUncommon = db.boe and true or false end
+	if db.boeRare == nil then db.boeRare = db.boe and true or false end
+	if db.boeEpic == nil then db.boeEpic = (db.boe and db.epics) and true or false end
 	return db
 end
 
@@ -129,7 +134,7 @@ local function Build()
 				if name and not locked then
 					local action, spell
 					if de and not (ShaggyNoDisenchant and ShaggyNoDisenchant[id]) and (class == WEAPON or class == ARMOR) and quality and quality >= 2
-						and (quality <= 3 or (quality == 4 and db.epics)) and not NO_DE_SLOT[equipLoc] then
+						and quality <= 4 and not NO_DE_SLOT[equipLoc] then
 						action, spell = "Disenchant", de
 					elseif (mill or prospect) and (count or 0) >= 5 then
 						local f = TooltipHas(bag, slot, ITEM_MILLABLE, ITEM_PROSPECTABLE)
@@ -139,10 +144,16 @@ local function Build()
 							action, spell = "Prospect", prospect
 						end
 					end
-					-- (yours for good, or one that could still be sold: each has its tick)
-					if action == "Disenchant" and ITEM_SOULBOUND and not (db.soulbound and db.boe) then
-						local bound = TooltipHas(bag, slot, ITEM_SOULBOUND)[ITEM_SOULBOUND]
-						if (bound and not db.soulbound) or (not bound and not db.boe) then action = nil end
+					-- (yours for good: one tick, and one more for the epic ones. One that could still be sold or traded: a tick
+					-- for each rarity)
+					if action == "Disenchant" then
+						local bound = ITEM_SOULBOUND and TooltipHas(bag, slot, ITEM_SOULBOUND)[ITEM_SOULBOUND]
+						local may
+						if bound or not ITEM_SOULBOUND then may = db.soulbound and (quality <= 3 or db.epics)
+						elseif quality == 2 then may = db.boeUncommon
+						elseif quality == 3 then may = db.boeRare
+						else may = db.boeEpic end
+						if not may then action = nil end
 					end
 					if action and inSets[id] and not freed[id] then
 						held[id] = { link, inSets[id] }
@@ -322,32 +333,6 @@ local function Update()
 	Refresh()
 end
 
-local function Check(parent, label, key, after, tip)
-	local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	c:SetWidth(22) c:SetHeight(22)
-	if after then c:SetPoint("LEFT", after.label, "RIGHT", 6, -1) else c:SetPoint("BOTTOMLEFT", 10, 40) end
-	local t = Skinnable("text", c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"), 13)
-	t:SetPoint("LEFT", c, "RIGHT", 0, 1)
-	t:SetText(label)
-	c.label = t
-	-- the label is clickable too (measured when shown: a skin can change its font)
-	c:SetScript("OnShow", function(self)
-		self:SetChecked(DB()[key])
-		self:SetHitRectInsets(0, -t:GetStringWidth(), 0, 0)
-	end)
-	c:SetScript("OnClick", function(self)
-		DB()[key] = self:GetChecked() and true or false
-		Update()
-	end)
-	c:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(label)
-		GameTooltip:AddLine(tip, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	c:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	return c
-end
 
 local skipMenu = CreateFrame("Frame", "ShaggyDisenchantSkipMenu", UIParent, "UIDropDownMenuTemplate")
 -- a click anywhere else closes the list of the skipped (and still does what it does there). The "Skipped" button is left
@@ -416,6 +401,40 @@ local function MenuList(tbl, level)
 	return #ids
 end
 
+-- the settings: ticks in a list under the "Options" button, which stays open while they are set
+local optMenu = CreateFrame("Frame", "ShaggyDisenchantOptMenu", UIParent, "UIDropDownMenuTemplate")
+local OPTIONS = {
+	{ "Disenchant" },
+	{ "soulbound", "Soulbound: uncommon and rare", "Items that are yours for good." },
+	{ "epics", "Soulbound: epic", "Epic (purple) items that are yours for good. Needs the tick above." },
+	{ "boeUncommon", "Not bound yet: uncommon", "Uncommon (green) items you could still sell or trade." },
+	{ "boeRare", "Not bound yet: rare", "Rare (blue) items you could still sell or trade." },
+	{ "boeEpic", "Not bound yet: epic", "Epic (purple) items you could still sell or trade." },
+	{ "Also listed" },
+	{ "mill", "Herbs to mill", "Herbs you can mill (stacks of 5 or more)." },
+	{ "prospect", "Ore to prospect", "Ore you can prospect (stacks of 5 or more)." },
+	{ "The window" },
+	{ "autoOpen", "Open by itself", "Opens the window when something you can disenchant, mill or prospect lands in your bags (not in combat)." },
+}
+local function OptMenu(_, level)
+	local db = DB()
+	for _, o in ipairs(OPTIONS) do
+		local info = UIDropDownMenu_CreateInfo()
+		if not o[2] then
+			info.isTitle, info.notCheckable, info.text = true, true, o[1]
+		else
+			local key = o[1]
+			info.text, info.checked, info.keepShownOnClick = o[2], db[key] and 1 or nil, 1
+			info.tooltipTitle, info.tooltipText = o[2], o[3]
+			info.func = function()
+				db[key] = not db[key]
+				Update()
+			end
+		end
+		UIDropDownMenu_AddButton(info, level)
+	end
+end
+
 local function SkipMenu(_, level)
 	local db = DB()
 	local info
@@ -480,7 +499,7 @@ local function Create()
 	-- times as often, and lays out all that is on it, and the secure button that stands on it, each time.) While it
 	-- moves, a picture of the button (a plain one, part of the window) is in its place
 	local double = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	double:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+	double:SetPoint("BOTTOM", frame, "BOTTOM", 0, 46)
 	double:SetWidth(150) double:SetHeight(24)
 	double:EnableMouse(false)
 	double:SetText("Disenchant")
@@ -498,7 +517,7 @@ local function Create()
 		if InCombatLockdown() then return end
 		if fight ~= true then
 			button:ClearAllPoints()
-			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 46)
 		end
 		if frame:IsShown() and fight ~= true then button:Show() end
 	end
@@ -548,7 +567,7 @@ local function Create()
 
 	local box = CreateFrame("Frame", nil, frame)
 	box:SetPoint("TOPLEFT", 8, -28)
-	box:SetPoint("BOTTOMRIGHT", -8, 90)
+	box:SetPoint("BOTTOMRIGHT", -8, 62)
 	SD.Plain("panel", box)
 
 	scroll = CreateFrame("ScrollFrame", "ShaggyDisenchantScroll", box, "FauxScrollFrameTemplate")
@@ -617,11 +636,16 @@ local function Create()
 	frame.empty:SetPoint("RIGHT", -10, 0)
 	frame.empty:SetJustifyH("LEFT")
 
-	local c1 = Check(frame, "Soulbound", "soulbound", nil, "Also list soulbound items for disenchanting.")
-	local cb = Check(frame, "BoE", "boe", c1, "Also list items that are not soulbound yet: you could still sell or trade these.")
-	local c2 = Check(frame, "Epics", "epics", cb, "Also list epic (purple) items for disenchanting.")
-	local c3 = Check(frame, "Mill", "mill", c2, "List herbs you can mill (stacks of 5 or more).")
-	local c4 = Check(frame, "Prospect", "prospect", c3, "List ore you can prospect (stacks of 5 or more).")
+	-- what is listed, and the rest of the settings: one button at the foot, with a list of ticks that stays open
+	local options = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	options:SetWidth(74) options:SetHeight(20)
+	options:SetPoint("BOTTOMLEFT", 12, 12)
+	options:SetText("Options")
+	Skinnable("button", options)
+	options:SetScript("OnClick", function(self)
+		UIDropDownMenu_Initialize(optMenu, OptMenu, "MENU")
+		ToggleDropDownMenu(1, nil, optMenu, self, 0, 0)
+	end)
 
 	local skipped = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	skipped:SetWidth(74) skipped:SetHeight(20)
@@ -635,34 +659,15 @@ local function Create()
 		skipWatch:Show()
 	end)
 
-	local auto = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-	auto:SetWidth(20) auto:SetHeight(20)
-	auto:SetPoint("BOTTOMLEFT", 10, 12)
-	local at = Skinnable("text", auto:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall"), 13)
-	at:SetPoint("LEFT", auto, "RIGHT", 0, 1)
-	at:SetText("Open by itself")
-	auto:SetScript("OnShow", function(self)
-		self:SetChecked(DB().autoOpen)
-		self:SetHitRectInsets(0, -at:GetStringWidth(), 0, 0)
-	end)
-	auto:SetScript("OnClick", function(self) DB().autoOpen = self:GetChecked() and true or false end)
-	auto:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Open by itself")
-		GameTooltip:AddLine("Opens the window when something you can disenchant, mill or prospect lands in your bags (not in combat).", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
 	frame.combat = Skinnable("text", frame:CreateFontString(nil, "OVERLAY", "GameFontRed"), 13)
-	frame.combat:SetPoint("BOTTOMLEFT", 10, 78)
-	frame.combat:SetPoint("BOTTOMRIGHT", -10, 78)
+	frame.combat:SetPoint("BOTTOMLEFT", 10, 50)
+	frame.combat:SetPoint("BOTTOMRIGHT", -10, 50)
 	frame.combat:SetText("In combat: the button comes back when combat ends.")
 
 	-- the action button
 	button = CreateFrame("Button", "ShaggyDisenchantButton", UIParent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
 	button:SetWidth(150) button:SetHeight(24)
-	button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+	button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 46)
 	-- in the window's own layer and always just above it: it goes to the front and to the back with the window (it is no
 	-- part of the window, so this is looked after here), and never lies over another window that is in front
 	button:SetFrameStrata("HIGH")
@@ -745,11 +750,8 @@ local function Create()
 		frame:ClearAllPoints()
 		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 	end
-	-- as narrow as the row of ticks
-	local function Narrowest()
-		local right, left = c4.label:GetRight(), frame:GetLeft()
-		return right and left and math.max(MIN_WIDTH, math.ceil(right - left + 10)) or WIDTH
-	end
+	-- as narrow as its two buttons at the foot allow
+	local function Narrowest() return MIN_WIDTH end
 	local function Release()
 		if not pulled then return end
 		pulled = false
@@ -856,7 +858,7 @@ ev:SetScript("OnEvent", function(self, event, arg1)
 		end
 		if button and frame then
 			button:ClearAllPoints()
-			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+			button:SetPoint("BOTTOM", frame, "BOTTOM", 0, 46)
 		end
 		if frame and frame:IsShown() then
 			button:Show()

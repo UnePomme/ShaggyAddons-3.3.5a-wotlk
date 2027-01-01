@@ -51,6 +51,11 @@ function SM.DB()
 	if db.blips == nil then db.blips = true end
 	if db.wheel == nil then db.wheel = true end
 	if db.mapWheel == nil then db.mapWheel = true end
+	-- (1.103 switched all quest marks on the minimap off once, which was not what was wanted: on again where it did)
+	if db.qMiniOnce then db.qMiniOnce, db.qMini = nil, true end
+	-- the "!" and "?" on the minimap: off unless ticked (the game shows them there itself; where to do your quests
+	-- stays on the minimap either way)
+	if db.qMiniBang == nil then db.qMiniBang = false end
 	for _, k in ipairs({ "quests", "qWorld", "qMini", "qTodo", "qTips", "qTrack", "qArrow", "qCorpse", "bark", "bDone", "qParty", "qShare", "onlyCan" }) do if db[k] == nil then db[k] = true end end
 	-- trainers and flight masters: C class and P profession trainers ("mine", "all", "off"), F flight masters ("all", "new", "off")
 	if type(db.people) ~= "table" then db.people = { world = true, mini = true, always = true, C = "mine", P = "mine", F = "all" } end
@@ -629,6 +634,88 @@ function SM.Blackout()
 	if black then black:Hide() end
 end
 
+-- ------------------------------------------------------------------------------------------------
+-- The minimap's tracking menu: the game's own list is put away and one that looks the same stands in for it, in which
+-- any number can be ticked. The game itself tracks one thing at a time, so:
+--   what ShaggyMaps marks itself (repairs, innkeepers, flight masters, trainers, auctioneers, bankers, mailboxes) is
+--     ticked here as often as you like: its own marks on the minimap, the ticks of the settings window;
+--   what only the game can find (Find Minerals and the like, food, ammunition, reagents, battlemasters, low level
+--     quests) shares the game's one place: ticking one takes the tick off the other of these.
+-- "None" takes them all off. Under the game's list: the marks ShaggyMaps has that the game has no line for.
+-- (which of ShaggyMaps' marks a line of the game's list is, by the name of its picture)
+-- ------------------------------------------------------------------------------------------------
+local OURS = { repair = "V", innkeeper = "I", flightmaster = "F", class = "C", profession = "P", auctioneer = "A", banker = "B", mailbox = "M" }
+local FIRST = { F = "all", C = "mine", P = "mine" }
+local function TrackMenu()
+	local drop = rawget(_G, "MiniMapTrackingDropDown")
+	if not drop or drop.shaggyMaps or type(drop.initialize) ~= "function" or not GetNumTrackingTypes then return end
+	drop.shaggyMaps = true
+	drop.initialize = function()
+		if (UIDROPDOWNMENU_MENU_LEVEL or 1) ~= 1 then return end
+		local db = SM.DB()
+		local p = db.people
+		local function Again()
+			SM.Refresh()
+			if SM.S then SM.S.Again() end
+		end
+		-- is one of ShaggyMaps' kinds of people on the minimap; and switching it
+		local function On(k) return p.mini and p[k] and p[k] ~= "off" and true or false end
+		local function Flip(k)
+			local on = On(k)
+			if not on and not p.mini then p.mini = true end
+			if FIRST[k] then p[k] = on and "off" or (p[k] ~= "off" and p[k] or FIRST[k]) else p[k] = not on end
+			Again()
+		end
+		local function Add(text, icon, checked, click, stay, coords)
+			local info = UIDropDownMenu_CreateInfo()
+			info.text, info.icon, info.checked = text, icon, checked and 1 or nil
+			if coords then info.tCoordLeft, info.tCoordRight, info.tCoordTop, info.tCoordBottom = 0.0625, 0.9, 0.0625, 0.9 end
+			info.keepShownOnClick = stay and 1 or nil
+			info.func = click
+			UIDropDownMenu_AddButton(info)
+		end
+		local any = false
+		for id = 1, GetNumTrackingTypes() do
+			local name, texture, active, category = GetTrackingInfo(id)
+			if active then any = true end
+			local k = SM.S and type(texture) == "string" and OURS[(texture:match("([^\\]+)$") or ""):lower()]
+			if k then
+				if On(k) then any = true end
+				Add(name, texture, On(k), function() Flip(k) end, true)
+			else
+				-- (the game's one place: on, or off again; the menu closes, as the others of these lose their tick)
+				Add(name, texture, active, function() SetTracking(not active and id or nil) end, false, category == "spell")
+			end
+		end
+		Add(NONE or "None", nil, not any, function()
+			SetTracking(nil)
+			if SM.S then
+				for _, k in pairs(OURS) do if FIRST[k] then p[k] = "off" else p[k] = false end end
+				Again()
+			end
+		end)
+		-- what the game has no line for
+		local head = UIDropDownMenu_CreateInfo()
+		head.text, head.isTitle, head.notCheckable = "ShaggyMaps", 1, 1
+		UIDropDownMenu_AddButton(head)
+		for _, l in ipairs(SM.LETTERS) do
+			Add(SM.LETTER_NAME[l], nil, db.mini and db.show[l] ~= "off", function()
+				local on = db.mini and db.show[l] ~= "off"
+				if not on then db.mini = true end
+				db.show[l] = on and "off" or "on"
+				Again()
+			end, true)
+		end
+		if SM.S then
+			for _, place in ipairs(SM.S.PLACES) do
+				local k, mine = place[1], false
+				for _, o in pairs(OURS) do if o == k then mine = true end end
+				if not mine then Add(place[2], nil, On(k), function() Flip(k) end, true) end
+			end
+		end
+	end
+end
+
 -- everything drawn again (a setting changed)
 function SM.Refresh()
 	SM.WorldPins()
@@ -657,6 +744,7 @@ ev:SetScript("OnEvent", function(self, event)
 	if event == "MINIMAP_UPDATE_ZOOM" then Indoors() SM.MiniPins() return end
 	if event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" then ReadSkills() end
 	if event == "PLAYER_LOGIN" then
+		pcall(TrackMenu)
 		Indoors()
 		if rawget(_G, "WorldMapFrame") then
 			WorldMapFrame:HookScript("OnShow", function() SM.OverSync() SM.MapScale() SM.Refresh() SM.Blackout() end)

@@ -12,7 +12,8 @@ if Shaggy_ModuleIsOn and Shaggy_ModuleIsOn("ShaggyAccounting") then return end
 	Until ShaggyAuctions scans for itself, the prices come from TradeSkillMaster's AuctionDB scans: the first
 	time a price is asked for, a newer TSM scan is read in (once per session, a moment's work).
 
-	ShaggyPrices.Get(itemID)            -> market, minBuyout, quantity, lastSeen (any may be nil)
+	ShaggyPrices.Get(itemID)            -> market, minBuyout, quantity, lastSeen (any may be nil), and the faction whose
+	                                       price it is when your own faction has none for the item
 	ShaggyPrices.Set(itemID, market, minBuyout, quantity, lastSeen)
 	ShaggyPrices.DisenchantValue(item)  -> copper estimate of what disenchanting the item gives, or nil
 	ShaggyPrices.Money(copper)          -> "12g 34s 56c" with colours
@@ -128,14 +129,30 @@ local function ImportTSM(force)
 end
 P.ImportTSM = ImportTSM
 
+-- An item your faction has no price for (a character on the other side that has not been to its auction house, say):
+-- the newest price another faction on this realm has for it, and whose it is.
+local function Elsewhere(id)
+	local mine, realm = Key(), " - " .. (GetRealmName() or "?")
+	local best, from
+	for k, s in pairs(P.shared) do
+		if k ~= mine and type(k) == "string" and type(s) == "table" and type(s.items) == "table" and k:sub(-#realm) == realm then
+			local v = s.items[id]
+			if v and (not best or LastOf(v) > LastOf(best)) then best, from = v, k:sub(1, -#realm - 1) end
+		end
+	end
+	return best, from
+end
+
+-- (the fifth value: the faction whose price it is, when it is not your own faction's)
 function P.Get(id)
 	id = tonumber(id)
 	if not id then return end
 	ImportTSM()
-	local v = Store().items[id]
+	local v, from = Store().items[id], nil
+	if not v then v, from = Elsewhere(id) end
 	if not v then return end
 	local m, b, q, t = v:match("^([^:]*):([^:]*):([^:]*):([^:]*)$")
-	return tonumber(m), tonumber(b), tonumber(q), tonumber(t)
+	return tonumber(m), tonumber(b), tonumber(q), tonumber(t), from
 end
 
 function P.Set(id, market, minBuy, qty, last)

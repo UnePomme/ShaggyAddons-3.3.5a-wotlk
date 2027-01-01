@@ -1,4 +1,4 @@
-# ShaggyMail 1.39
+# ShaggyMail 1.42
 
 The mailbox made quicker, for World of Warcraft 3.3.5a (Wrath of the Lich King).
 
@@ -13,7 +13,7 @@ The mailbox made quicker, for World of Warcraft 3.3.5a (Wrath of the Lich King).
   to attach it, and it is sent straight away when a name is filled in. The mouse wheel turns the inbox pages. A mail
   with several items lists them in its tooltip.
 - **Expiry button**: each mail shows whether it goes back or is deleted when it runs out; click it to do that now.
-- **Address book**: the book by the name box lists your characters on this realm, the people you mailed lately,
+- **Address book**: the book by the name box lists your characters on this realm (of either side), the people you mailed lately,
   friends and guild. Names complete from your characters and recent names as you type, and the last name stays
   filled in.
 - **Money as the subject** for a mail with only money, and **no trades** (or guild charters) while the mailbox is open.

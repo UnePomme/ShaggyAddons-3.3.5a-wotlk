@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyTooltips|cFF00FF00 v1.73|r
+## Title: ShaggyTooltips|cFF00FF00 v1.78|r
 ## Notes: Market value, disenchant value, vendor price, GearScore, new appearances and where an item comes from; what a creature drops and is immune to. /stt
 ## Author: Shaggy
-## Version: 1.73
+## Version: 1.78
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyTooltipsDB
 

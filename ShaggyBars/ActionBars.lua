@@ -35,6 +35,7 @@ d.vehicle = { enabled = true, p = "BOTTOM", rp = "BOTTOM", x = 0, y = 0, scale =
 for i = 7, 10 do d[i] = { enabled = false, p = "CENTER", rp = "CENTER", x = 0, y = -40 * (i - 6), perRow = 12, padding = 2, buttons = 12 } end
 
 local buttons = {}      -- every action button
+local Keys
 local bySlot = {}       -- action slot -> buttons showing it now
 SB.buttons = buttons
 
@@ -64,7 +65,7 @@ end
 local COMMAND_OF = {}
 for cmd, n in pairs(COMMANDS) do COMMAND_OF[n] = cmd end
 
-local function Keys(b)
+Keys = function(b)
 	local keys = {}
 	for _, k in ipairs({ GetBindingKey("CLICK " .. b:GetName() .. ":LeftButton") }) do keys[#keys + 1] = k end
 	local cmd = COMMAND_OF[b.index]
@@ -117,6 +118,7 @@ local function CooldownText(b, start, duration, enable)
 	else
 		cooling[b] = nil
 		b.cdText:SetText("")
+		b.cdKey = nil
 	end
 end
 
@@ -129,13 +131,22 @@ cdTicker:SetScript("OnUpdate", function(self, e)
 	local now = GetTime()
 	for b in pairs(cooling) do
 		local left = b.cdEnd - now
+		-- (the words are made anew only when what they say has changed)
+		local key
+		if left <= 0 then key = nil
+		elseif left >= 3600 then key = 3e6 + floor(left / 3600 + 0.5)
+		elseif left >= 60 then key = 2e6 + floor(left / 60 + 0.5)
+		elseif left >= 5 then key = 1e6 + floor(left + 0.5)
+		else key = floor(left * 10 + 0.5) end
 		if left <= 0 then
 			cooling[b] = nil
 			b.cdText:SetText("")
-		elseif left >= 3600 then b.cdText:SetText(floor(left / 3600 + 0.5) .. "h") b.cdText:SetTextColor(0.7, 0.7, 0.7)
-		elseif left >= 60 then b.cdText:SetText(floor(left / 60 + 0.5) .. "m") b.cdText:SetTextColor(1, 1, 1)
-		elseif left >= 5 then b.cdText:SetText(floor(left + 0.5)) b.cdText:SetTextColor(1, 0.9, 0.3)
-		else b.cdText:SetText(string.format("%.1f", left)) b.cdText:SetTextColor(1, 0.25, 0.2) end
+			b.cdKey = nil
+		elseif key == b.cdKey then
+		elseif left >= 3600 then b.cdKey = key b.cdText:SetText(floor(left / 3600 + 0.5) .. "h") b.cdText:SetTextColor(0.7, 0.7, 0.7)
+		elseif left >= 60 then b.cdKey = key b.cdText:SetText(floor(left / 60 + 0.5) .. "m") b.cdText:SetTextColor(1, 1, 1)
+		elseif left >= 5 then b.cdKey = key b.cdText:SetText(floor(left + 0.5)) b.cdText:SetTextColor(1, 0.9, 0.3)
+		else b.cdKey = key b.cdText:SetText(string.format("%.1f", left)) b.cdText:SetTextColor(1, 0.25, 0.2) end
 	end
 end)
 
@@ -189,7 +200,7 @@ local function Update(b)
 		b.icon:Hide()
 		b.cooldown:Hide()
 		cooling[b] = nil
-		if b.cdText then b.cdText:SetText("") end
+		if b.cdText then b.cdText:SetText("") b.cdKey = nil end
 		b:SetNormalTexture([[Interface\Buttons\UI-Quickslot]])
 		b.border:Hide()
 		b.name:SetText("")
@@ -241,6 +252,40 @@ local DROP = [[
 	return "action", self:GetAttribute("action")
 ]]
 -- (also called as a fight starts, which is the last moment it can be set)
+-- The keys of whole bars go over to other bars, button for button. moves: { [the bar that gets them] = the bar that
+-- has them now }, each bar in it once on either side. Every key a button answers to is taken (its own, and the game's
+-- key for that place on its bars) and bound to the button that gets it; the keys are saved as the game saves them.
+-- game: for the game's own bars, which take ShaggyBars' place: each key is bound to the game's command for the place
+-- it goes to (also on a bar that stays where it is, whose keys may be ShaggyBars' own).
+-- Returns how many keys went over.
+function SB.MoveKeys(moves, game)
+	if InCombatLockdown() then return 0 end
+	local take, n = {}, 0
+	for to, from in pairs(moves) do
+		local a, b = SB.bars[from], SB.bars[to]
+		if a and b and (a ~= b or game) then
+			for i = 1, 12 do
+				if a.buttons[i] and b.buttons[i] then
+					take[#take + 1] = { keys = Keys(a.buttons[i]), to = b.buttons[i]:GetName(), command = game and COMMAND_OF[(to - 1) * 12 + i] or nil }
+				end
+			end
+		end
+	end
+	-- (all of them off first: a key may be on its way from one bar while another is on its way to it)
+	for _, t in ipairs(take) do
+		for _, key in ipairs(t.keys) do SetBinding(key) end
+	end
+	for _, t in ipairs(take) do
+		for _, key in ipairs(t.keys) do
+			local ok
+			if t.command then ok = SetBinding(key, t.command) else ok = SetBindingClick(key, t.to, "LeftButton") end
+			if ok then n = n + 1 end
+		end
+	end
+	if n > 0 and SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+	return n
+end
+
 function SB.CombatDrag()
 	if InCombatLockdown() then return end
 	local on = SB.DB().combatLock == false

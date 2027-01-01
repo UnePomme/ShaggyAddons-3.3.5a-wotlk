@@ -144,6 +144,7 @@ local function Create()
 	Head(win, x, y, "Junk") y = y - 22
 	Check(win, x, y, "autoSell", "Sell junk whenever a vendor opens", "Every grey item a vendor pays for, and what is on your junk list. Off: use the Sell junk button on the vendor window.") y = y + step
 	Check(win, x, y, "junkTip", "Junk list line in item tooltips", nil) y = y + step
+	Check(win, x, y, "protect", "Buy back protected items I sell", "Alt + right-click an item in your bags to protect it (again to allow it). Sell junk never sells a protected item. With this on, one you sell to a vendor yourself is bought back at once.") y = y + step
 	local jl = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 	jl:SetWidth(150) jl:SetHeight(20)
 	jl:SetPoint("TOPLEFT", x + 2, y - 2)
@@ -152,7 +153,7 @@ local function Create()
 	jl:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
 		GameTooltip:SetText("The junk lists")
-		GameTooltip:AddLine("Ctrl + right-click an item in your bags to put it on your junk list (a grey item: to keep it instead). This shows both lists; click a line to take it off.", 1, 1, 1, true)
+		GameTooltip:AddLine("Ctrl + right-click an item in your bags to put it on your junk list (a grey item: to keep it instead). Alt + right-click to protect it from selling. This shows the lists; click a line to take it off.", 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	jl:SetScript("OnLeave", function() GameTooltip:Hide() end)

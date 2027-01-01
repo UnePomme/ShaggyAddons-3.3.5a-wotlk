@@ -15,7 +15,7 @@ if not SB or SB.off then return end
 
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 -- The title font with a plain round O: the original draws every O with a cross in it, which reads badly in titles
-local TITLE_FACE = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local TITLE_FACE = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
 
 -- the settings: ShaggyBarsDB.overlay = { tooltips, windows, fonts, tone, buttons }
 local function OV()

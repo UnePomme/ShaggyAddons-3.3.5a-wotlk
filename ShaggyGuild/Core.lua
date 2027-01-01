@@ -68,8 +68,9 @@ ev:SetScript("OnUpdate", function()
 	for name, l in pairs(later) do
 		if now >= l[1] then due = due or {} due[#due + 1] = name end
 	end
+	if not due then return end
 	-- (gathered first: what is done may ask for more)
-	for _, name in ipairs(due or {}) do
+	for _, name in ipairs(due) do
 		local l = later[name]
 		if l and now >= l[1] then
 			later[name] = nil

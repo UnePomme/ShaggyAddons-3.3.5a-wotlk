@@ -9,7 +9,11 @@ f:SetScript("OnEvent", function(self, event, name)
 	if event == "ADDON_LOADED" and name == "ShaggyBars" then
 		self:UnregisterEvent("ADDON_LOADED")
 		if SB.off or Bartender4 then SB.off = true return end
+		-- the "Blizzard Default" setup: nothing of ShaggyBars is built, so the game's own bars, frames, nameplates and
+		-- cast bar are all there untouched. (/sbars asks whether to switch ShaggyBars back on)
+		if SB.Char().gameUI then SB.off, SB.gameUI = true, true return end
 		SB.DB()
+		SB.UseFont()
 		-- each part on its own: one that fails says so and the rest still load
 		for _, step in ipairs({ "Import", "BuildCooldowns", "HideBlizzard", "BuildActionBars", "BuildMiscBars", "BuildModules", "BuildCastBars", "BuildHeal", "BuildPlates", "BuildUnits", "BuildMeter", "BuildOverlay" }) do
 			if SB[step] then

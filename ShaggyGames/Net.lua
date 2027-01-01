@@ -2,13 +2,13 @@
 	ShaggyGames: who else has it, and the messages between two players.
 	Every ShaggyGames says a short hello (an addon message, never seen in chat) to the guild, to the group and to
 	the friends who are on, and again every two minutes; whoever hears one knows the sender has ShaggyGames. With
-	"across the realm" on, it also joins a chat channel of its own and says hello there, so players who share
-	nothing else find each other. A game's messages go straight from player to player.
+	"across the realm" on, it also joins the chat channel the Shaggy addons share and says hello there, so players who
+	share nothing else find each other. A game's messages go straight from player to player.
 ]]
 local SG = ShaggyGames
 
 local PREFIX = "ShGm"
-local LOBBY = "ShaggyGames"
+local LOBBY, OLD_LOBBY = "ShaggyAddons", "ShaggyGames"        -- (OLD_LOBBY: the channel of its own it had before, left at login)
 local EVERY, LOBBY_EVERY, GONE_AFTER = 120, 240, 420
 
 SG.players = {}             -- name -> { seen, via, busy }
@@ -134,24 +134,38 @@ end)
 -- the realm channel -------------------------------------------------------------------------------
 local function IsLobby(channelName) return type(channelName) == "string" and channelName:lower() == LOBBY:lower() end
 
-function SG.Lobby()
-	local want = SG.DB().lobby
-	if want and not LobbyNumber() then
+-- The channel is one that every Shaggy addon with a use for a channel shares, so that together they take one of your
+-- ten channels and not one each. Each addon joins it by itself and says here (ShaggyAddonsChannel, a list they all
+-- write to) that it is using it: the channel is only left when none of them is any more.
+local function Shared(who, want)
+	local reg = rawget(_G, "ShaggyAddonsChannel")
+	if type(reg) ~= "table" then reg = {} ShaggyAddonsChannel = reg end
+	reg[who] = want and true or nil
+	local id = GetChannelName(LOBBY)
+	local here = id and id > 0
+	if want and not here then
 		JoinTemporaryChannel(LOBBY)
 		for i = 1, NUM_CHAT_WINDOWS or 7 do
 			local cf = _G["ChatFrame" .. i]
 			if cf and ChatFrame_RemoveChannel then ChatFrame_RemoveChannel(cf, LOBBY) end
 		end
-		SG.After(2, function() SG.Hello(true) end)
-	elseif not want and LobbyNumber() then
-		LeaveChannelByName(LOBBY)
+		return true
+	elseif not want and here and not next(reg) then LeaveChannelByName(LOBBY) end
+end
+
+local lobbyWas
+function SG.Lobby()
+	local want = SG.DB().lobby and true or false
+	if Shared("ShaggyGames", want) or (want and lobbyWas == false) then SG.After(2, function() SG.Hello(true) end) end
+	if not want and lobbyWas ~= false then
 		for name, p in pairs(SG.players) do if p.via == "realm" then SG.players[name] = nil end end
 		SG.Changed("players")
 	end
+	lobbyWas = want
 end
 
 SG.On("CHAT_MSG_CHANNEL", function(msg, sender, _, _, _, _, _, _, channelName)
-	if not IsLobby(channelName) or not sender or sender == SG.me then return end
+	if not IsLobby(channelName) or not sender or sender == SG.me or not SG.DB().lobby then return end
 	local ver, busy = (msg or ""):match("^SG HI (%d+) (%d)")
 	if tonumber(ver) ~= SG.VERSION then return end
 	-- someone new: tell them, quietly, that we are here too
@@ -213,6 +227,8 @@ tinsert(SG.onLogin, function()
 	-- once the game's own channels have their numbers
 	SG.After(8, function()
 		SG.grouped = (GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0) or nil
+		local old = GetChannelName(OLD_LOBBY)
+		if old and old > 0 then LeaveChannelByName(OLD_LOBBY) end
 		SG.Lobby()
 		SG.Hello(true)
 	end)

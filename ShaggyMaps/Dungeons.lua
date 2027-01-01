@@ -15,11 +15,50 @@ here:Hide()
 local PICTURES = [[Interface\AddOns\ShaggyMaps\maps\]]
 
 local L = rawget(_G, "ShaggyMapsLoot") or { items = {}, drops = {}, legend = {}, pages = {} }
+L.spots = L.spots or {}
 local SIDE, LINE, LINES = 292, 19, 34
 local LOOT_W, LOOT_ROW, LOOT_ROWS = 420, 22, 34
 local QUALITY = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "e6cc80" }
 local MARK_COLOR = { b = "|cff6699ff", g = "|cff66cc33", o = "|cffcc9933", p = "|cffbb66ff", [""] = "|cffcccccc" }
 local Legend, Loot
+local NEAR, MARK = 30, 18       -- two bosses this near (thousandths of the map) share one number; the size of a number
+
+-- ---- the numbers on the game's own map: where the bosses of the floor shown stand -----------------
+local function Marks()
+	local v = viewer
+	if not v then return end
+	v.marks = v.marks or {}
+	for _, m in ipairs(v.marks) do m.disc:Hide() m.text:Hide() end
+	local d = rawget(_G, "WorldMapDetailFrame")
+	if not (v.game and v:IsShown() and d and v.spots) then return end
+	local floor = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+	if DungeonUsesTerrainMap and DungeonUsesTerrainMap() then floor = floor - 1 end
+	local k = d:GetEffectiveScale() / v:GetEffectiveScale()
+	local w, h = d:GetWidth() * k, d:GetHeight() * k
+	local used = 0
+	for _, s in ipairs(v.spots) do
+		if s[2] == floor then
+			used = used + 1
+			local m = v.marks[used]
+			if not m then
+				m = { disc = v:CreateTexture(nil, "ARTWORK"), text = v:CreateFontString(nil, "OVERLAY", "GameFontNormal") }
+				m.disc:SetTexture([[Interface\CharacterFrame\TempPortraitAlphaMask]])
+				m.disc:SetVertexColor(0, 0, 0, 0.85)
+				m.disc:SetWidth(MARK) m.disc:SetHeight(MARK)
+				m.text:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+				m.text:SetTextColor(1, 0.82, 0)
+				local font = GameFontNormal:GetFont()
+				if font then m.text:SetFont(font, 12, "OUTLINE") end
+				v.marks[used] = m
+			end
+			-- (beside the place, not on it: the map has a skull there)
+			m.disc:ClearAllPoints()
+			m.disc:SetPoint("CENTER", d, "TOPLEFT", s[3] / 1000 * w + MARK * 0.7, -s[4] / 1000 * h + MARK * 0.5)
+			m.text:SetText(s[1])
+			m.disc:Show() m.text:Show()
+		end
+	end
+end
 
 -- (the lists are in smaller letters than the game's large ones, so that a long name fits its line)
 local function Small(text, size)
@@ -81,15 +120,32 @@ Legend = function()
 	local v = viewer
 	local lines = {}
 	if v.game then
-		-- (the game's own map has no numbers on it: the bosses and chests only, of every part)
+		-- (the game's own map has no numbers on it: the bosses and chests only, of every part. Those whose place is
+		-- known get a number, here and on the map; two that stand together share one)
+		local spots, n = {}, 0
 		for _, key in ipairs(L.pages[v.map] or {}) do
 			for _, e in ipairs(L.legend[key] or {}) do
-				if e[4] ~= 0 and L.drops[e[4]] then lines[#lines + 1] = { "", (e[2]:gsub("^%d+%) ", "")), "", e[4] } end
+				if e[4] ~= 0 and L.drops[e[4]] then
+					local s, mark = L.spots[e[4]], ""
+					if s then
+						for _, o in ipairs(spots) do
+							if o[2] == s[1] and math.abs(o[3] - s[2]) <= NEAR and math.abs(o[4] - s[3]) <= NEAR then mark = o[1] break end
+						end
+						if mark == "" then
+							n = n + 1
+							mark = tostring(n)
+							spots[#spots + 1] = { mark, s[1], s[2], s[3] }
+						end
+					end
+					lines[#lines + 1] = { mark, (e[2]:gsub("^%d+%) ", "")), "", e[4] }
+				end
 			end
 		end
+		v.spots = spots
 	else
 		local page = v.pages[v.page]
 		lines = L.legend[page and page[1] or ""] or {}
+		v.spots = nil
 	end
 	v.lines = lines
 	local fit = math.max(1, math.min(LINES, math.floor((v.side:GetHeight() + v.listY - 76) / LINE)))
@@ -109,6 +165,7 @@ Legend = function()
 		end
 	end
 	v.more:SetText(#lines > fit and ("%d-%d of %d  (mouse wheel)"):format(v.offset + 1, math.min(#lines, v.offset + fit), #lines) or "")
+	Marks()
 end
 
 local function Page(n)
@@ -134,6 +191,38 @@ local function Page(n)
 		row:SetPoint("RIGHT", -6, 0)
 	end
 	Legend()
+end
+
+-- The list stands by itself at the left of the map, outside of it, so that it covers nothing of the map. Where the
+-- screen has no room there: at the right of the map; and with the map over the whole screen: on it, at its left.
+local GAP = 14            -- (the map window's own border)
+local function Place()
+	local v = viewer
+	if not v then return end
+	local side = v.side
+	local left, right, scale = v:GetLeft(), v:GetRight(), v:GetEffectiveScale()
+	local where = "in"
+	if left and right then
+		if left * scale >= (SIDE + GAP) * scale then where = "left"
+		elseif (GetScreenWidth() * UIParent:GetEffectiveScale() - right * scale) >= (SIDE + GAP) * scale then where = "right" end
+	end
+	if side.where ~= where then
+		side.where = where
+		side:ClearAllPoints()
+		if where == "left" then
+			side:SetPoint("TOPRIGHT", v, "TOPLEFT", -GAP, 0)
+			side:SetPoint("BOTTOMRIGHT", v, "BOTTOMLEFT", -GAP, 0)
+		elseif where == "right" then
+			side:SetPoint("TOPLEFT", v, "TOPRIGHT", GAP, 0)
+			side:SetPoint("BOTTOMLEFT", v, "BOTTOMRIGHT", GAP, 0)
+		else
+			side:SetPoint("TOPLEFT", 0, 0)
+			side:SetPoint("BOTTOMLEFT", 0, 0)
+		end
+		side:SetBackdropColor(0, 0, 0, where == "in" and 0.88 or 0.95)
+		v.picture:ClearAllPoints()
+		v.picture:SetPoint("CENTER", where == "in" and SIDE / 2 or 0, 0)
+	end
 end
 
 local function Viewer()
@@ -299,6 +388,8 @@ local function Viewer()
 	viewer:RegisterEvent("WORLD_MAP_UPDATE")
 	viewer:SetScript("OnEvent", function(self)
 		if self.game and self:IsShown() and GetCurrentMapAreaID and GetCurrentMapAreaID() - 1 ~= self.game then self:Hide() end
+		Marks()           -- (another floor: its own numbers)
+		if self:IsShown() then Place() end
 	end)
 	return viewer
 end
@@ -335,6 +426,7 @@ function SM.ShowDungeon(map, inside)
 	if v.game then v.back:Hide() v.picture:Hide() else v.back:Show() v.picture:Show() end
 	v:EnableMouse(not v.game)
 	v:Show()
+	Place()
 	local side = WorldMapDetailFrame:GetHeight() - 8
 	v.picture:SetWidth(side) v.picture:SetHeight(side)
 	Page(page)

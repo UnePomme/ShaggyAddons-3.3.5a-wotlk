@@ -313,13 +313,13 @@ end
 
 local function TabMenu(t)
 	if not t then return nil end
-	if t.kind == "CHANNEL" and t.key == "CH:shaggygames" then
+	if t.kind == "CHANNEL" and t.key == "CH:shaggyaddons" then
 		return {
 			{ text = t.label, isTitle = true, notCheckable = true },
 			{ text = "Put this tab away", notCheckable = true, func = function()
 				SME.DB().gamesTab = false
 				SME.GamesTab()
-				SME.Print("the ShaggyGames tab is put away. The messenger's settings bring it back.")
+				SME.Print("the ShaggyAddons tab is put away. The messenger's settings bring it back.")
 				CloseDropDownMenus()
 			end },
 		}
@@ -404,7 +404,7 @@ local function Folder(i)
 		GameTooltip:SetText((t.target and (t.target .. ". ") or "") .. t.label)
 		if channel then
 			GameTooltip:AddLine(t.kind == "LEFT" and "You left this channel. Right-click: join it again, or forget what was said."
-				or t.key == "CH:shaggygames" and "Find someone for a game. Right-click: put this tab away." or "Right-click: leave this channel.", 1, 1, 1, true)
+				or t.key == "CH:shaggyaddons" and "The channel the Shaggy addons share: find someone for a game here. Right-click: put this tab away." or "Right-click: leave this channel.", 1, 1, 1, true)
 		end
 		GameTooltip:Show()
 	end)
@@ -509,7 +509,7 @@ Tabs = function()
 				if not t or (t.kind ~= "CHANNEL" and t.kind ~= "LEFT") then return end
 				GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 				GameTooltip:SetText(t.label)
-				GameTooltip:AddLine(t.kind == "LEFT" and "You left this channel. Right-click: join it again, or forget what was said." or t.key == "CH:shaggygames" and "Find someone for a game. Right-click: put this tab away." or "Right-click: leave this channel.", 1, 1, 1, true)
+				GameTooltip:AddLine(t.kind == "LEFT" and "You left this channel. Right-click: join it again, or forget what was said." or t.key == "CH:shaggyaddons" and "The channel the Shaggy addons share: find someone for a game here. Right-click: put this tab away." or "Right-click: leave this channel.", 1, 1, 1, true)
 				GameTooltip:Show()
 			end)
 			b:SetScript("OnLeave", function() GameTooltip:Hide() end)

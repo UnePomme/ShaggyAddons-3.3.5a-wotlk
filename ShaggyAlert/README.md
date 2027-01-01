@@ -1,4 +1,4 @@
-# ShaggyAlert 1.27
+# ShaggyAlert 1.29
 
 A sound the moment something on the ground is hurting you, so that you step out before you have read what it is.
 For World of Warcraft 3.3.5a (English game client: spells are matched by their English names).

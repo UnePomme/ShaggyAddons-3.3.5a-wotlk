@@ -247,6 +247,33 @@ local function Errors()
 	end
 end
 
+-- The errors are forgotten: the counts and what they said, of every addon, day and character, and ShaggyHub's own
+-- log of them with it (so that they are not counted in again). Nothing else is touched.
+function S.ClearErrors()
+	local d = DB()
+	local function Wipe(t)
+		if type(t) ~= "table" then return end
+		for _, a in pairs(type(t.a) == "table" and t.a or {}) do
+			if type(a) == "table" then a.e, a.err = nil, nil end
+		end
+		for _, c in pairs(type(t.chars) == "table" and t.chars or {}) do
+			for _, a in pairs(type(c) == "table" and type(c.a) == "table" and c.a or {}) do
+				if type(a) == "table" then a.e, a.err = nil, nil end
+			end
+		end
+	end
+	Wipe(d.all)
+	for _, day in pairs(d.days) do Wipe(day) end
+	local hub = type(ShaggyHubDB) == "table" and ShaggyHubDB.errors
+	if type(hub) == "table" and type(hub.list) == "table" then
+		for i = #hub.list, 1, -1 do hub.list[i] = nil end
+	end
+	for e in pairs(counted) do counted[e] = nil end
+end
+-- When errors have been mended in the addons, the old ones are of no use any more: they are forgotten once, the
+-- first time a version with a higher number here is loaded.
+local MENDED = 1
+
 -- memory and processor time ------------------------------------------------------------------------------
 local measuring = GetCVar("scriptProfile") == "1"
 local mem, cpu, cpuAt = {}, {}, nil
@@ -312,6 +339,10 @@ clock:SetScript("OnEvent", function(self, event)
 		local d = DB()
 		d.class = d.class or {}
 		d.class[me] = select(2, UnitClass("player"))
+		if ShaggyAnalyticsDB.mended ~= MENDED then
+			ShaggyAnalyticsDB.mended = MENDED
+			S.ClearErrors()
+		end
 		FindAddons()
 		Add(nil, "logins", 1)
 		Commands()

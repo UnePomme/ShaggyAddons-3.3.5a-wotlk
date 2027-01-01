@@ -63,12 +63,21 @@ end
 
 local function Show(t, left)
 	local c = SB.CD()
+	-- (looked at ten times a second: the words are made anew only when what they say has changed)
+	local tenths = c.tenths or 0
+	local key
+	if left >= 3600 then key = 3e6 + floor(left / 3600 + 0.5)
+	elseif left >= 60 then key = 2e6 + floor(left / 60 + 0.5)
+	elseif left >= tenths then key = 1e6 + floor(left + 0.5) + (left < 5 and 0.5 or 0)
+	else key = floor(left * 10 + 0.5) end
+	if t.key == key then return end
+	t.key = key
 	local txt, r, g, b
 	if left >= 3600 then txt, r, g, b = floor(left / 3600 + 0.5) .. "h", 0.7, 0.7, 0.7
 	elseif left >= 60 then txt, r, g, b = floor(left / 60 + 0.5) .. "m", 1, 1, 1
-	elseif left >= (c.tenths or 0) then txt, r, g, b = tostring(floor(left + 0.5)), 1, 0.9, 0.3
+	elseif left >= tenths then txt, r, g, b = tostring(floor(left + 0.5)), 1, 0.9, 0.3
 	else txt, r, g, b = string.format("%.1f", left), 1, 0.25, 0.2 end
-	if left < 5 and left >= (c.tenths or 0) then r, g, b = 1, 0.25, 0.2 end
+	if left < 5 and left >= tenths then r, g, b = 1, 0.25, 0.2 end
 	if t.shown ~= txt then
 		t.shown = txt
 		t.text:SetText(txt)
@@ -108,7 +117,7 @@ ticker:SetScript("OnUpdate", function(self, e)
 			if left <= 0 then
 				t.endAt = nil
 				t.text:SetText("")
-				t.shown = nil
+				t.shown, t.key = nil, nil
 				if t.long and t:IsVisible() then Flash(t) else active[t] = nil end
 			elseif t:IsVisible() then
 				Show(t, left)
@@ -121,7 +130,7 @@ end)
 local function Start(cd, start, duration)
 	if not SB.CDActive() then
 		local t = timers[cd]
-		if t then t.endAt = nil t.text:SetText("") active[t] = nil end
+		if t then t.endAt = nil t.text:SetText("") t.shown, t.key = nil, nil active[t] = nil end
 		return
 	end
 	local t = Timer(cd)
@@ -129,7 +138,7 @@ local function Start(cd, start, duration)
 	if not size or not start or start <= 0 or not duration or duration < (SB.CD().minDuration or 2.5) then
 		t.endAt = nil
 		t.text:SetText("")
-		t.shown = nil
+		t.shown, t.key = nil, nil
 		active[t] = t.flashLeft and true or nil
 		return
 	end
@@ -160,8 +169,8 @@ end
 -- the settings changed: numbers off where they are no longer wanted, new sizes on the next update
 function SB.CooldownsChanged()
 	for _, t in pairs(timers) do
-		t.size = nil
-		if not SB.CDActive() then t.endAt = nil t.text:SetText("") active[t] = nil end
+		t.size, t.key = nil, nil
+		if not SB.CDActive() then t.endAt = nil t.text:SetText("") t.shown = nil active[t] = nil end
 	end
 	if SB.RefreshAll then SB.RefreshAll() end
 end

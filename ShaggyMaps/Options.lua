@@ -310,6 +310,7 @@ local function Create()
 	Check(y, "quests", "Show quests", "Quests to take (!), to hand in (?), and where to do what your quests ask.") y = y - 26
 	Check(y, "qWorld", "On the world map") y = y - 26
 	Check(y, "qMini", "On the minimap") y = y - 26
+	Check(y, "qMiniBang", "! and ? on the minimap", "Quests to take and to hand in on the minimap as well. Off at first: the game marks them there itself. Where to do your quests is shown on the minimap either way.") y = y - 26
 	Check(y, "qTodo", "Where to do my quests", "A sword: whom to kill. A bag: where things to gather come from. A gear: something to use or a place to see.") y = y - 26
 	Check(y, "qTips", "In tooltips", "Creatures, items and objects say which of your quests want them, and how many are left.") y = y - 26
 	Check(y, "qParty", "My party in tooltips too", "Who in your party still needs it, and how many they have. They need ShaggyMaps; of the others it says only that they are on the quest.") y = y - 26

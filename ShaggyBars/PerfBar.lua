@@ -12,7 +12,9 @@ local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local Bar = Bartender4.Bar.prototype
 local floor, max = math.floor, math.max
 
-local DIABLO_FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local DIABLO_FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+ShaggyBars.OnFont(function(f) DIABLO_FONT = f end)
 local DIABLO_EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
 
 local defaults = { profile = Bartender4:Merge({

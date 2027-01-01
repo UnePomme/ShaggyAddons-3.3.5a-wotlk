@@ -18,7 +18,9 @@ local floor, max, min = math.floor, math.max, math.min
 local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f end)
 local BACKDROP = { bgFile = [[Interface\ChatFrame\ChatFrameBackground]], edgeFile = EDGE, edgeSize = 10,
 	insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 
@@ -480,6 +482,33 @@ function SB.MeterToggle(on)
 	if not on then SB.Print("the damage meter is hidden. /sbars damage brings it back.") end
 end
 
+-- the chart as it stands, to a chat: a heading and the first SEND of the list, one line each
+local SEND = 5
+function SB.MeterSend(chat)
+	if test then SB.Print("that is the made-up group: end the test first.") return end
+	local c = Cfg()
+	local data = Build()
+	local mode = c.mode or "damage"
+	if #data == 0 then SB.Print("the meter has nothing to send yet.") return end
+	local head = MODE_NAME[mode]
+	if mode == "threat" then
+		head = head .. (UnitExists("target") and (" on " .. (UnitName("target") or "")) or "")
+	else
+		local seg = c.overall and overall or current
+		local total = 0
+		for _, d in ipairs(data) do total = total + d.value end
+		head = head .. (c.overall and ", overall" or ", this fight") .. string.format(" (%d:%02d, %s)", floor(Length(seg) / 60), floor(Length(seg) % 60), Short(total))
+	end
+	SendChatMessage(head .. ":", chat)
+	for i = 1, min(SEND, #data) do
+		local d = data[i]
+		local line
+		if mode == "threat" then line = string.format("%d. %s  %s%s", i, d.name, Short(d.value / 100), d.pct and string.format(" (%d%%)", d.pct) or "")
+		else line = string.format("%d. %s  %s (%s a second)", i, d.name, Short(d.value), Short(d.rate or 0)) end
+		SendChatMessage(line, chat)
+	end
+end
+
 local menuFrame
 local function Menu()
 	local c = Cfg()
@@ -499,6 +528,13 @@ local function Menu()
 	m[#m + 1] = { text = "", disabled = true, notCheckable = true }
 	m[#m + 1] = { text = "Reset", notCheckable = true, func = SB.MeterReset }
 	m[#m + 1] = { text = test and "End the test" or "Test: a made-up group", notCheckable = true, func = SB.MeterTest }
+	-- (to a chat you are in: the chart shown, its first five)
+	local inRaid, inParty = GetNumRaidMembers() > 0, GetNumPartyMembers() > 0
+	local function To(words, chat, can)
+		return { text = words, notCheckable = true, disabled = not can, func = function() CloseDropDownMenus() SB.MeterSend(chat) end }
+	end
+	m[#m + 1] = { text = "Send to chat", notCheckable = true, hasArrow = true, menuList = {
+		To("Party", "PARTY", inParty or inRaid), To("Raid", "RAID", inRaid), To("Guild", "GUILD", IsInGuild() and true or false), To("Say", "SAY", true) } }
 	m[#m + 1] = { text = "Copy the log", notCheckable = true, func = SB.MeterExport }
 	m[#m + 1] = { text = "The game's combat log file", checked = LoggingCombat and LoggingCombat() and true or false, func = function()
 		if not LoggingCombat then return end

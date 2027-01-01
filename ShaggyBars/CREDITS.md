@@ -22,5 +22,5 @@
   `skin/LICENSE-DiabolicUI.txt`).
 - The Blizzard bar (`BlizzardArt.lua`): new code by Shaggy; the artwork is the game's own (Interface\MainMenuBar), not
   shipped here.
-- The font `ShaggyReliquary.ttf` was drawn by Shaggy for these addons.
+- The font `ReliquaryWorn.ttf` was drawn by Shaggy for these addons.
 - The stone on the Escape menu (`media/textures/MenuGrain.tga`, `MenuGlint.tga`) was drawn by Shaggy for this addon.

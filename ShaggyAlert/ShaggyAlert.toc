@@ -1,8 +1,8 @@
 ## Interface: 30300
-## Title: ShaggyAlert|cFF00FF00 v1.27|r
+## Title: ShaggyAlert|cFF00FF00 v1.29|r
 ## Notes: A sound (and a flash) the moment you stand in something harmful or take a hit you could have avoided. /salert
 ## Author: Shaggy
-## Version: 1.27
+## Version: 1.29
 ## OptionalDeps: !Shaggy_Core
 ## SavedVariables: ShaggyAlertDB
 

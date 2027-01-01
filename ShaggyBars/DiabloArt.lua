@@ -60,7 +60,7 @@ local defaults = { profile = Bartender4:Merge({
 	snap = true,
 	gameMenu = false,
 	gameMenuScale = 1,
-	gameMenuGrain = .35,
+	gameMenuGrain = .15,
 }, Bartender4.Bar.defaults) }
 
 -- register module
@@ -400,12 +400,12 @@ local GM_BTN_W, GM_BTN_H, GM_SPACE = 300, 51, 4
 local gmSkinned
 
 local gmFont = CreateFont("ShaggyDiabloGameMenuFont")
-gmFont:SetFont(DUI .. [[fonts\ShaggyReliquary.ttf]], 16.5, "")
+gmFont:SetFont(DUI .. [[fonts\ReliquaryWorn.ttf]], 16.5, "")
 gmFont:SetShadowOffset(1.25, -1.25)
 gmFont:SetShadowColor(0, 0, 0, 1)
 -- (the heading over the buttons is a little larger)
 local gmHead = CreateFont("ShaggyDiabloGameMenuHead")
-gmHead:SetFont(DUI .. [[fonts\ShaggyReliquary.ttf]], 17.25, "")
+gmHead:SetFont(DUI .. [[fonts\ReliquaryWorn.ttf]], 17.25, "")
 gmHead:SetShadowOffset(1.25, -1.25)
 gmHead:SetShadowColor(0, 0, 0, 1)
 
@@ -449,7 +449,7 @@ local function GMGrain(owner, x, y, w, h, tall)
 		t:SetPoint("CENTER")
 		t:SetWidth(w) t:SetHeight(h)
 		t:SetTexCoord(x / tall, (x + w) / tall, y / tall, (y + h) / tall)
-		t:SetAlpha(DiabloArtMod.db and DiabloArtMod.db.profile.gameMenuGrain or .35)
+		t:SetAlpha(DiabloArtMod.db and DiabloArtMod.db.profile.gameMenuGrain or .15)
 	end
 end
 
@@ -556,7 +556,28 @@ function DiabloArtMod:SkinGameMenu()
 	if f:IsShown() then GMLayout() end
 end
 
--- how strongly the stone shows, 0-1 (ShaggyBars options > Overlay). Nil while the Diablo Escape menu is off
+-- the Diablo Escape menu, for its own page in the settings (ShaggyBars options > Diablo Esc Menu)
+function ShaggyBars.EscMenu(on)
+	local p = DiabloArtMod.db and DiabloArtMod.db.profile
+	if not p then return false end
+	if on ~= nil then
+		p.gameMenu = on and true or false
+		if on then DiabloArtMod:SkinGameMenu()
+		elseif gmSkinned then DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyBars|r: type /reload to get the normal Escape menu back.") end
+	end
+	return p.gameMenu and true or false
+end
+function ShaggyBars.EscMenuSize(v)
+	local p = DiabloArtMod.db and DiabloArtMod.db.profile
+	if not p then return 1 end
+	if v then
+		p.gameMenuScale = v
+		if GameMenuFrame and p.gameMenu and gmSkinned then GMLayout() end
+	end
+	return p.gameMenuScale or 1
+end
+
+-- how strongly the stone shows, 0-1. Nil while the Diablo Escape menu is off
 function ShaggyBars.MenuStone(v)
 	local p = DiabloArtMod.db and DiabloArtMod.db.profile
 	if not (p and p.gameMenu) then return end
@@ -564,7 +585,7 @@ function ShaggyBars.MenuStone(v)
 		p.gameMenuGrain = v
 		if gmSkinned then GMLayout() end
 	end
-	return p.gameMenuGrain or .35
+	return p.gameMenuGrain or .15
 end
 
 ------------------------------------------------------------------------
@@ -626,26 +647,6 @@ function DiabloArtMod:SetupOptions()
 			desc = "Size of the demon and angel statues (DiabolicUI uses 256, this pack 192)",
 			min = 96, max = 320, step = 8,
 			get = get("artSize"), set = set("artSize"),
-		})
-		self.optionobject:AddElement("general", "gameMenu", {
-			type = "toggle", order = 47, name = "Diablo Escape menu",
-			desc = "Give the Escape (game) menu DiabolicUI's big buttons and border. Switching it off takes a /reload.",
-			get = get("gameMenu"),
-			set = function(info, val)
-				self.db.profile.gameMenu = val
-				if val then DiabloArtMod:SkinGameMenu() else DEFAULT_CHAT_FRAME:AddMessage("|cffc79c6eShaggyBars|r: type /reload to get the normal Escape menu back.") end
-			end,
-		})
-		self.optionobject:AddElement("general", "gameMenuScale", {
-			type = "range", order = 48, name = "Escape menu size",
-			desc = "Size of the Diablo Escape menu.",
-			min = .5, max = 1.5, step = .01, bigStep = .05, isPercent = true,
-			disabled = function() return not self.db.profile.gameMenu end,
-			get = get("gameMenuScale"),
-			set = function(info, val)
-				self.db.profile.gameMenuScale = val
-				if GameMenuFrame and DiabloArtMod.db.profile.gameMenu and gmSkinned then GMLayout() end
-			end,
 		})
 		self.optionobject:AddElement("general", "fit", {
 			type = "execute", order = 46, name = "Fit action bars",

@@ -167,7 +167,8 @@ function BlizzMod:Centre()
 	local pos = self.bar.config.position
 	local s = pos.scale or 1
 	local w = (self.bar.holder:GetWidth() or 1024) * s
-	pos.point, pos.x, pos.y = "BOTTOMLEFT", (UIParent:GetWidth() - w) / 2, 0
+	-- (a bar's place is that of its top left corner: the strip stands on the bottom edge, so that is its height up)
+	pos.point, pos.x, pos.y = "BOTTOMLEFT", (UIParent:GetWidth() - w) / 2, (self.bar.holder:GetHeight() or 43) * s
 	self.bar:LoadPosition()
 	SB.UpdateMover(self.bar)
 end

@@ -189,7 +189,13 @@ local function Heard(_, event, ...)
 	elseif event == "LFG_COMPLETION_REWARD" then
 		if book.inst then ending = ending or now + 5 end
 	elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-		local _, what, guid, source, flags, whom, _, vflags, spell, name = ...
+		local _, what, guid, source, flags, whom, whomName, vflags, spell, name = ...
+		-- (a boss met in the middle of a fight, or the fight going on after his death: a new fight, and the timers
+		-- count from here)
+		if F.Turn(now, what, guid, source, flags, whom, whomName, vflags) and pulled then
+			pulled = now
+			for _, t in pairs(book.timers) do wipe(t.last) end
+		end
 		if what == "UNIT_DIED" then
 			local id = CreatureOf(whom)
 			if id and LAST[id] and book.inst and bit.band(tonumber(vflags) or 0, 0x100) == 0 then
@@ -233,7 +239,86 @@ local function Line(e)
 	return table.concat(t, ", ")
 end
 -- the run that is looked at
-local function Look() local runs = ShaggyAnalyticsDB.runs return seen or book or runs[#runs] end
+-- (what was recorded outside of a dungeon is left out of the list, and not picked by itself, unless the options say to show it)
+local function Shown(r) return r.inst or ShaggyAnalyticsDB.showOut end
+local function Look()
+	if seen or book then return seen or book end
+	local runs = ShaggyAnalyticsDB.runs
+	for k = #runs, 1, -1 do if Shown(runs[k]) then return runs[k] end end
+end
+
+-- ------------------------------------------------------------------------------------------------
+-- The run you are looking at beside DBM's timers, as text to copy: for each boss of the run that DBM has a file for,
+-- every timer DBM keeps for it (how long, as DBM has it loaded now) and what the run saw of that spell (when first,
+-- and from one to the next), with a mark where they do not go together; then what the boss cast that DBM has no
+-- timer for. Nothing in DBM is changed. DBM's boss files come in parts that load when needed: the ones for this
+-- kind of place are loaded for it. (When a boss first does a thing is written in DBM's files as a plain number,
+-- which cannot be read from here: only the run's side of that is given.)
+-- ------------------------------------------------------------------------------------------------
+local function CompareDBM()
+	local r = Look()
+	if not r or type(r.timers) ~= "table" then K.Say("no run to compare.") return end
+	local dbm = rawget(_G, "DBM")
+	if type(dbm) ~= "table" or type(dbm.Mods) ~= "table" then K.Say("DBM is not on.") return end
+	if InCombatLockdown() then K.Say("not while you are fighting.") return end
+	local raid = r.place and (r.place:find("10 Player") or r.place:find("25 Player") or r.place:find("40 Player"))
+	for i = 1, GetNumAddOns() do
+		local name = GetAddOnInfo(i)
+		if name and name:find("^DBM%-") and IsAddOnLoadOnDemand(i) and not IsAddOnLoaded(i) and (raid or name:find("^DBM%-Party")) then pcall(LoadAddOn, name) end
+	end
+	-- what the run saw, by creature: its number -> { name, casts by the spell's name }
+	local seenOf = {}
+	for _, e in pairs(r.timers) do
+		if type(e) == "table" and e.id and e.name then
+			local c = seenOf[e.id] or { who = e.who, casts = {} }
+			seenOf[e.id] = c
+			c.casts[e.name] = c.casts[e.name] or {}
+			tinsert(c.casts[e.name], e)
+		end
+	end
+	local function Saw(e)
+		local every = (e.gaps or 0) > 0 and (e.low == e.high and ("every %.1f"):format(e.low) or ("every %.1f to %.1f"):format(e.low, e.high)) .. (" (%d)"):format(e.gaps) or ((e.n or 0) <= 1 and "seen once" or "never twice in one fight")
+		return ("%s: first %s, %s, %d in all"):format(e.what or "casts", e.f1 and ("%.1f"):format(e.f1) or "?", every, e.n or 0)
+	end
+	local out = { r.place .. ", " .. date("%Y-%m-%d %H:%M", r.at), "DBM's timers beside this run. <<< marks what does not go together.", "" }
+	local found = 0
+	for _, mod in ipairs(dbm.Mods) do
+		local id = tonumber(mod.creatureId)
+		local c = id and seenOf[id]
+		if c then
+			found = found + 1
+			out[#out + 1] = ("%s (%d), DBM: %s"):format(c.who or "?", id, tostring(mod.id or mod.name or "?"))
+			local had = {}
+			for _, t in ipairs(type(mod.timers) == "table" and mod.timers or {}) do
+				local secs, spell = tonumber(t.timer), tonumber(t.spellId)
+				local name = spell and GetSpellInfo(spell)
+				if secs and name then
+					local kind = tostring(t.type or "?")
+					out[#out + 1] = ("  %s (%d): DBM %s %s s"):format(name, spell, kind, tostring(secs))
+					for _, e in ipairs(c.casts[name] or {}) do
+						had[e] = true
+						local mark = ""
+						if (e.gaps or 0) > 0 and (kind:find("cd") or kind:find("next")) then
+							if e.low < secs - 1.5 then mark = ("   <<< seen %.1f apart, sooner than DBM's %s"):format(e.low, tostring(secs))
+							elseif kind:find("next") and e.low > secs + 1.5 then mark = ("   <<< never sooner than %.1f apart, DBM says %s"):format(e.low, tostring(secs)) end
+						end
+						out[#out + 1] = "      run, " .. Saw(e) .. mark
+					end
+					if not c.casts[name] then out[#out + 1] = "      run: not seen" end
+				end
+			end
+			local rest = {}
+			for name, list in pairs(c.casts) do
+				for _, e in ipairs(list) do if not had[e] then rest[#rest + 1] = ("  no DBM timer: %s (%d), %s"):format(name, e.spell or 0, Saw(e)) end end
+			end
+			table.sort(rest)
+			for _, l in ipairs(rest) do out[#out + 1] = l end
+			out[#out + 1] = ""
+		end
+	end
+	if found == 0 then out[#out + 1] = "DBM has no boss file for any creature of this run (or the run has no boss in it)." end
+	SA.CopyText(table.concat(out, "\n"))
+end
 -- is the log what was heard since the game was loaded, or what was kept of a run?
 local function Raw() return which == nil and seen == nil and (on or count > 0) or Look() == nil end
 local lineOf, lineW, lineN
@@ -378,7 +463,7 @@ local function Draw()
 		local want = strtrim(page.find:GetText() or ""):lower()
 		wipe(runRows)
 		local runs = ShaggyAnalyticsDB.runs
-		for k = #runs, 1, -1 do if want == "" or runs[k].place:lower():find(want, 1, true) then runRows[#runRows + 1] = runs[k] end end
+		for k = #runs, 1, -1 do if Shown(runs[k]) and (want == "" or runs[k].place:lower():find(want, 1, true)) then runRows[#runRows + 1] = runs[k] end end
 		page.runs:Set(runRows)
 	elseif view == "timers" then
 		local want = strtrim(page.find:GetText() or ""):lower()
@@ -525,6 +610,8 @@ function SA.MakeEventsPage(window)
 		SA.CopyText((table.concat(t, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
 	end, "What is shown, as text. From Runs: damage, healing and deaths of the whole run and of each boss.")
 	clear:SetPoint("RIGHT", copy, "LEFT", -4, 0)
+	local dbm = K.Button(page, "DBM", 54, CompareDBM, "The run you are looking at beside DBM's timers, as text to copy: for each boss, what DBM has and what the run saw, with a mark where they differ. Nothing in DBM is changed.")
+	dbm:SetPoint("RIGHT", clear, "LEFT", -4, 0)
 	page.find = K.Find(page, "ShaggyAnalyticsEventsFind", 180, function() list.top = 0 Draw() end, "Part of an event, a name, a spell or a dungeon.")
 	page.find:SetPoint("TOPRIGHT", window, "TOPLEFT", 598, -69)
 	before = nil
@@ -629,9 +716,13 @@ local function Hush(key)
 end
 -- the answers "Don't ask again" keeps: yes, no
 local KEEPS = { enter = { "always", "never" }, raidLog = { "on", "off" }, raidOut = { "off", "keep" } }
+-- the dungeon without its size and difficulty ("The Oculus - 5 Player (Heroic)": "The Oculus")
+local function Dungeon(name) return name and (name:match("^(.-) %- %d") or name) end
 -- a question with "Don't ask again", which keeps the answer. key: "enter" or "raidLog" (or "test": it keeps nothing)
-function Ask(key, title, words, yes, no, answer)
-	if ask and ask:IsShown() then line[#line + 1] = { key, title, words, yes, no, answer } return end
+-- (here: the dungeon it is asked in. It had a tick of its own once, "Don't ask again for this dungeon"; the answers
+-- kept with it still count, and "Ask again" in the options forgets them)
+function Ask(key, title, words, yes, no, answer, here)
+	if ask and ask:IsShown() then line[#line + 1] = { key, title, words, yes, no, answer, here } return end
 	if not ask then
 		ask = CreateFrame("Frame", "ShaggyAnalyticsAsk", UIParent)
 		ask:SetWidth(400) ask:SetHeight(168)
@@ -660,6 +751,9 @@ function Ask(key, title, words, yes, no, answer)
 	ask.yes:SetText(yes) ask.no:SetText(no)
 	ask.again:SetChecked(false)
 	if KEEPS[key] or key == "test" then ask.again:Show() else ask.again:Hide() end
+	-- (the tick and its words together in the middle, whatever the font makes of their width)
+	ask.again:ClearAllPoints()
+	ask.again:SetPoint("BOTTOMLEFT", ask, "BOTTOM", -(22 + 1 + (ask.again.label:GetStringWidth() or 100)) / 2, 42)
 	ask.done = function(said)
 		if ask.again:GetChecked() and KEEPS[key] then
 			ShaggyAnalyticsDB[key] = KEEPS[key][said and 1 or 2]
@@ -687,8 +781,16 @@ function F.AskOut(test)
 	end)
 end
 local function AskDungeon(key, name, answer)
-	Ask(key, "Record this dungeon?", name .. "\nIt ends when the last boss dies, and takes the place of the last run you recorded here.", "Record", "Not now", answer)
+	Ask(key, "Record this dungeon?", name .. "\nIt ends when the last boss dies, and takes the place of the last run you recorded here.", "Record", "Not now", answer,
+		key == "enter" and Dungeon(name) or true)
 end
+-- the dungeons with an answer of their own: how many; and forgetting them all
+function F.KeptDungeons()
+	local n = 0
+	for _ in pairs(type(ShaggyAnalyticsDB.enterHere) == "table" and ShaggyAnalyticsDB.enterHere or {}) do n = n + 1 end
+	return n
+end
+function F.AskEverywhere() ShaggyAnalyticsDB.enterHere = nil end
 function F.AskTest(dungeon)
 	if dungeon then
 		AskDungeon("test", "Utgarde Keep - 5 Player (this is a test)", function(said) K.Say(said and "test: in a dungeon it would record from here on." or "test: \"Not now\" records nothing.") end)
@@ -756,6 +858,10 @@ local function Arrived()
 			return
 		end
 		if d.no and d.no.place == name and time() - d.no.at < BACK then return end
+		-- (the answer kept for this dungeon alone comes before the one for all of them)
+		local here = type(d.enterHere) == "table" and d.enterHere[Dungeon(name)]
+		if here == "never" then return end
+		if here == "always" then Record(name) return end
 		if d.enter == "never" then return end
 		if d.enter == "always" then Record(name) return end
 		AskDungeon("enter", name, function(said)

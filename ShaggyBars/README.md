@@ -1,4 +1,4 @@
-# ShaggyBars 1.166
+# ShaggyBars 1.197
 
 Action bars, cast bars, heal frames and the Diablo bar art for World of Warcraft 3.3.5a, in place of Bartender4,
 Quartz, HealBot and Decursive.
@@ -6,7 +6,7 @@ Quartz, HealBot and Decursive.
 - **Action bars**: ten bars (bar 1 changes page with stances, stealth, possess and vehicles), pet, stance and bag
   bars, the micro menu, and XP and reputation bars.
 - **Diablo parts**: the Diablo bar (the frame around the action bars, with statues, skull and XP groove), the health
-  and power orbs, the wide Diablo target bar, the Diablo menu buttons and the performance bar.
+  and power orbs, the wide Diablo target bar, the Diablo button bar and the performance bar.
 - **Blizzard bar**: the game's own stone strip with gryphons or lions behind your bars (whole strip, one bar or two),
   with "Fit action bars".
 - **Every bar**: opacity, when it hides (in combat, out of combat, in a vehicle, mounted, stealthed, with or without a
@@ -15,8 +15,8 @@ Quartz, HealBot and Decursive.
 - **Overlay**: the Diablo look for the rest of the game: tooltips with a dark panel and thin Diablo frame, the game's
   windows in warm brown (five tones), the title font, and grey or dark
   buttons for all Shaggy windows. Each part on its own (ShaggyBars options > Overlay).
-- **Escape menu**: the game menu with large Diablo buttons on worn, scratched stone; its size is in the settings of the
-  Diablo bar, how strongly the stone shows on the Overlay page.
+- **Escape menu**: the game menu with large Diablo buttons on worn, scratched stone; on or off, its size and how
+  strongly the stone shows are on its own page (ShaggyBars options > Diablo Esc Menu).
 - **Cast bars**: player, target, focus and pet, with latency and pushback on yours, a GCD bar, a swing timer and
   breath / fatigue bars. A target's cast you cannot interrupt is grey with a shield; one you CAN interrupt right now
   (your interrupt ready and in range) gets a pulsing gold border. Interrupted casts say by whom.

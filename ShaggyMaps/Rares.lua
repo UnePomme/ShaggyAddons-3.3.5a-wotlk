@@ -217,7 +217,7 @@ local function Horn(name)
 		words:SetFrameStrata("HIGH")
 		words.text = words:CreateFontString(nil, "OVERLAY")
 		words.text:SetPoint("CENTER")
-		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyMaps\skin\ShaggyReliquary.ttf]], 21, "OUTLINE")
+		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyMaps\skin\ReliquaryWorn.ttf]], 21, "OUTLINE")
 		if not ok or not words.text:GetFont() then words.text:SetFontObject(GameFontNormalHuge or GameFontNormalLarge) end
 		words.text:SetTextColor(0.69, 0.77, 0.87)
 		words:SetScript("OnUpdate", function(self, e)

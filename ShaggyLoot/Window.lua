@@ -17,6 +17,25 @@ local frame, rows = nil, {}
 local active = false   -- our window is in charge (decided at login)
 local openAt
 
+-- In a fight the game lets only its own loot window take money: an addon that tries is refused ("action blocked"). So while
+-- you fight, the game's window is in charge again and this one stays away; after the fight it is this one once more.
+local GAME_EVENTS = { "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_SLOT_CHANGED", "LOOT_CLOSED", "OPEN_MASTER_LOOT_LIST", "UPDATE_MASTER_LOOT_LIST" }
+local theirs, backSoon = false, false
+local function Theirs(on)
+	if not LootFrame then return end
+	if on then
+		backSoon = false
+		if theirs then return end
+		theirs = true
+		for _, e in ipairs(GAME_EVENTS) do LootFrame:RegisterEvent(e) end
+	elseif theirs then
+		-- (a corpse is open in the game's window: that stays in charge until it is closed)
+		if LootFrame:IsShown() then backSoon = true return end
+		theirs, backSoon = false, false
+		LootFrame:UnregisterAllEvents()
+	end
+end
+
 local function QuestItem(link)
 	if not link then return false end
 	local _, _, _, _, _, kind = GetItemInfo(link)
@@ -54,6 +73,12 @@ local function Row(i)
 		if not slot then return end
 		local link = LootSlotIsItem(slot) and GetLootSlotLink(slot)
 		if link and IsModifiedClick() and HandleModifiedItemClick(link) then return end
+		-- (this window was open when the fight began: money has to wait for the game's own window, which the next look gets)
+		if InCombatLockdown() and not LootSlotIsItem(slot) then
+			if UIErrorsFrame then UIErrorsFrame:AddMessage("In a fight the game hands out money only from its own loot window: open this once more.", 1, 0.82, 0) end
+			CloseLoot()
+			return
+		end
 		-- what the game's "give to" menu (master looter) reads
 		LootFrame.selectedLootButton = self
 		LootFrame.selectedSlot = slot
@@ -168,7 +193,7 @@ local function Open()
 end
 
 SL.On("LOOT_OPENED", function()
-	if not active then return end
+	if not active or theirs then return end
 	openAt = GetTime()
 	-- fast loot is emptying it: look again in a moment, and show only what is still there
 	if SL.DB().fast and SL.AutoLootApplies() then
@@ -187,7 +212,10 @@ SL.On("LOOT_SLOT_CHANGED", function() if active and frame and frame:IsShown() th
 
 SL.On("LOOT_CLOSED", function()
 	openAt = nil
+	-- (the fight is over, and the game's window has closed: this one is in charge again)
+	if backSoon then SL.After(0.1, function() if backSoon and not InCombatLockdown() then Theirs(false) end end) end
 	if not active or not frame then return end
+	if theirs and not frame.open then return end
 	frame.open = nil
 	frame:Hide()
 	StaticPopup_Hide("LOOT_BIND")
@@ -197,6 +225,7 @@ end)
 -- the master looter's "give to" menu, which the game's own loot window used to open
 SL.On("OPEN_MASTER_LOOT_LIST", function()
 	if not active or not GroupLootDropDown then return end
+	if theirs and not (frame and frame.open) then return end
 	ToggleDropDownMenu(1, nil, GroupLootDropDown, LootFrame.selectedLootButton or frame, 0, 0)
 end)
 SL.On("UPDATE_MASTER_LOOT_LIST", function()
@@ -209,5 +238,9 @@ tinsert(SL.onLogin, function()
 		-- the game's loot window steps aside (until the next /reload if the setting is switched off)
 		LootFrame:UnregisterAllEvents()
 		LootFrame:Hide()
+		-- (the interface was loaded again in the middle of a fight)
+		if InCombatLockdown() then Theirs(true) end
 	end
 end)
+SL.On("PLAYER_REGEN_DISABLED", function() if active then Theirs(true) end end)
+SL.On("PLAYER_REGEN_ENABLED", function() if active then Theirs(false) end end)

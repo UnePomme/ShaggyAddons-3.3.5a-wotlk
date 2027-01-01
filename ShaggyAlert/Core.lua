@@ -90,7 +90,7 @@ local function Words(kind, spell)
 		words:SetFrameStrata("HIGH")
 		words.text = words:CreateFontString(nil, "OVERLAY")
 		words.text:SetPoint("CENTER")
-		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyAlert\skin\ShaggyReliquary.ttf]], 21, "OUTLINE")
+		local ok = pcall(words.text.SetFont, words.text, [[Interface\AddOns\ShaggyAlert\skin\ReliquaryWorn.ttf]], 21, "OUTLINE")
 		if not ok or not words.text:GetFont() then words.text:SetFontObject(GameFontNormalHuge or GameFontNormalLarge) end
 		words:SetScript("OnUpdate", function(self, e)
 			self.left = self.left - e

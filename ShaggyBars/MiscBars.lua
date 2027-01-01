@@ -25,6 +25,35 @@ local function ButtonsLayout(bar)
 	for _, b in ipairs(bar.list) do
 		if not bar.only or bar.only(b) then list[#list + 1] = b end
 	end
+	-- The bag bar as the game has it: the backpack at the right end and each of the others hung on its neighbour
+	-- exactly as the game hangs it (bar.game: how each was fastened when the interface was loaded, before this bar
+	-- took them), at the size it has by itself. So they sit in the sockets of the game's strip. One that the game
+	-- fastened to something else goes 5 to the left of the one before, level with its middle.
+	if cfg.flip then
+		local total, prev, here = 0, nil, {}
+		for _, b in ipairs(list) do here[b] = true end
+		for _, b in ipairs(list) do
+			local g = bar.game and bar.game[b]
+			b:SetParent(bar)
+			b:ClearAllPoints()
+			if not prev then
+				-- (the bar's corner is where the game has the backpack's: 6 in from the strip's end and 2 up; if the
+				-- game has it elsewhere, by that much more)
+				local corner = g and g[1] == "BOTTOMRIGHT" and g[3] == "BOTTOMRIGHT"
+				b:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", corner and (g[4] or -6) + 6 or 0, corner and (g[5] or 2) - 2 or 0)
+			elseif g and g[2] and here[g[2]] then
+				b:SetPoint(g[1], g[2], g[3], g[4] or 0, g[5] or 0)
+			else
+				b:SetPoint("RIGHT", prev, "LEFT", -5, 0)
+			end
+			total = total + (b:GetWidth() or 30) + (prev and math.abs(g and here[g[2]] and g[4] or 5) or 0)
+			prev = b
+		end
+		bar:SetWidth(math.max(1, total))
+		bar:SetHeight(bar.bh)
+		bar.perRowMax = math.max(1, #list)
+		return
+	end
 	local n = math.max(1, #list)
 	local perRow = math.max(1, math.min(n, cfg.perRow or n))
 	local pad = cfg.padding or 2
@@ -119,7 +148,14 @@ end
 local function BagBar()
 	local list = { MainMenuBarBackpackButton, CharacterBag0Slot, CharacterBag1Slot, CharacterBag2Slot, CharacterBag3Slot }
 	if KeyRingButton then list[#list + 1] = KeyRingButton end
+	-- how the game fastens each of them, read before this bar takes them: point, to what, its point, across, up
+	local game = {}
+	for _, b in ipairs(list) do
+		local p, rel, rp, x, y = b:GetPoint(1)
+		if p then game[b] = { p, rel, rp, x, y } end
+	end
 	local bar = ButtonsBar("bags", "Bag bar", list, 37, 37)
+	bar.game = game
 	-- the key ring is narrow and shown only when the game is set to
 	bar.only = function(b) return b ~= KeyRingButton or (GetCVarBool and GetCVarBool("showKeyring")) end
 	ButtonsLayout(bar)
@@ -174,7 +210,9 @@ local MEDIA = [[Interface\AddOns\ShaggyBars\media\]]
 local BAR_TEXTURE = MEDIA .. [[statusbars\DiabolicUI_StatusBar_512x64_Dark_Warcraft]]
 local SPARK = MEDIA .. [[statusbars\DiabolicUI_StatusBar_128x128_Spark_Warcraft]]
 local EDGE = MEDIA .. [[textures\DiabolicUI_Tooltip_Small]]
-local FONT = MEDIA .. [[fonts\ShaggyReliquary.ttf]]
+local FONT = MEDIA .. [[fonts\ReliquaryWorn.ttf]]
+-- (a skin setup may have another font for all of ShaggyBars: Core.lua)
+SB.OnFont(function(f) FONT = f end)
 
 -- the Blizzard look: the game's own status bar texture and colours inside a plain tooltip-style border
 local BLIZ_TEXTURE = [[Interface\TargetingFrame\UI-StatusBar]]
